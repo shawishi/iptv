@@ -4,16 +4,18 @@ A self-contained, zero-server web application generated directly from [`streams/
 
 ## Open Offline
 
-Open [`web/index.html`](./index.html) directly in any modern browser (Chrome, Edge, Firefox, or Safari) — no local server, build step, or internet connection is required to browse, search, filter, favorite, or export `.m3u` playlists. (Playing live video streams requires an active internet connection.)
+Open [`web/index.html`](./index.html) directly in any modern browser (Chrome, Edge, Firefox, or Safari) — no local server, build step, or internet connection is required to browse, search, filter, pin, favorite, or export `.m3u` playlists. (Playing live video streams requires an active internet connection.)
 
 ## Features
 
-- **3D Globe & 2D Atlas** — Natural Earth 50m coastlines rendered smoothly on Canvas 2D (`d3-geo` + `topojson-client`), toggleable between an orthographic 3D globe and a 2D Natural Earth I projection, with inertia drag, scroll/pinch zoom, fly-to navigation, clickable small-territory pins, and a live solar day/night terminator.
-- **Host vs. Origin Attribution** — Switch between **Host** (playlist market file, e.g. `au_samsung.m3u`), **Origin** (channel home country from `tvg-id` / `iptv-org` database), or **Both**. Selecting a country renders elevated great-circle broadcast arcs for its cross-border inbound and outbound streams.
-- **Live Filtering & Instant Search** — Filter by region, category, language, provider/service, minimum resolution, protocol, browser-ready status, geo-block status, 24/7 availability, and cross-border links. The choropleth updates immediately. Press `/` or `Ctrl/Cmd+K` to search across countries, channels, languages, and providers.
-- **Built-in HLS Preview & External Player Export** — Embedded `hls.js` (unpacked lazily on first play) with adaptive quality/audio selectors, alternate feed/mirror switcher, and clear diagnostics when a stream is CORS-blocked, geo-blocked, uses RTMP/SRT/DASH, or requires `#EXTVLCOPT` headers. Includes one-click URL copy, `mpv`/`VLC` commands (with headers), and `.m3u` playlist download.
-- **Favorites, Recent & Live Local Reload** — Save favorite channels locally in `localStorage` and export custom `.m3u` playlists, or drop any updated `streams/` folder or `.m3u` file straight onto the map.
-- **Night & Daylight Themes** — Switch between Night Atlas and Daylight Atlas.
+- **GPU-Accelerated 3D Globe & 2D Atlas** — A custom WebGL1 single-quad ray-sphere shader renders both the 3D orthographic globe and 2D Natural Earth I projection at smooth 60–120 FPS from cached Natural Earth 50m equirectangular textures (up to `4096×2048`), with shallow-water continental shelves, subtle procedural 3D relief shading, Rayleigh atmosphere rim lighting, ocean specular glint, continuous solar twilight terminator, optional night-side broadcast glow, adaptive per-pixel graticules, smooth `256×1` palette crossfades, and O(1) parity-cleaned hover picking. Automatically falls back to a fast `110m`/`50m` LOD Canvas 2D renderer if WebGL is unavailable.
+- **Host vs. Origin Attribution** — Switch between **Host** (playlist market file, e.g. `au_samsung.m3u`), **Origin** (channel home country from `tvg-id` / `iptv-org` metadata), or **Both**. Selecting a country draws animated elevated great-circle arcs for inbound and outbound cross-border streams.
+- **Omnisearch Command Palette (`Ctrl/Cmd+K` or `/`)** — Multi-token search across countries, channels, languages, categories, providers, hosts, and codecs (e.g. `uk news`, `jp 1080p`, `france 24`), plus `>` commands and quick filter actions.
+- **Discovery: Fly Random, Surprise Me & Shuffle** — Fly to a random active country (`W`) without interrupting playback, pick and play a random live channel anywhere on Earth (`S`), or toggle **Shuffle** (`H`) with back-history and optional 3-second auto-skip when a stream is unavailable.
+- **Multi-View Studio (`M`)** — Watch up to 6 live streams simultaneously in `1×2`, `2×1`, `2×2`, `1+3` (spotlight), or `3×2` layouts with click-to-solo audio (or keys `1`–`6`), drag-and-drop tile swapping, independent resolution pinning, mirror cycling, and one-click presets (*Global News Desk*, *Around the World*, *Pinned*, *Current Country*).
+- **Stream Pinning & Resolution Pinning** — Pin channels (`P`) to float them to the top of lists, highlight their countries on the globe, and quick-dial them via the bottom dock or keys `1`–`9`. Pin a default HLS resolution policy (`Auto`, `Highest available`, `4K`, `1080p`, `720p`, `480p`, `360p`, `Lowest`) independently for the single player and Multi-View tiles.
+- **Unlimited Feed Picker & Duplicate Disambiguation** — Every stream in `streams/` is preserved with zero truncation. Channels with multiple feeds (e.g. 154 for Russia-1, 50 for BBC One, 46 for Caracol TV) open a searchable, scrollable upward dropdown (`‹` / `›` or `,` / `.`). Duplicate-named streams automatically display concise differentiating cues (feed ID, provider, host/port, `HEVC` codec, `backup`/`primary`, differing path segment, or `#1`/`#2`).
+- **Session Health, PiP & Local Reload** — Subtle live/failed indicators track streams tried during the current session. Includes Picture-in-Picture, technical stream info inspector, one-click URL / `mpv` / `VLC` copy, `.m3u` export (preserving `#EXTVLCOPT` headers), and drag-and-drop reload of a local `streams/` folder or `.m3u` files.
 
 ## Rebuild After Updating `streams/`
 
@@ -25,7 +27,7 @@ npm run web:build
 node web/build.mjs
 ```
 
-To also refresh cached channel categories, languages, networks, and timezones from `iptv-org.github.io/api`:
+To also refresh cached channel metadata from `iptv-org.github.io/api`:
 
 ```bash
 npm run web:build:fetch
@@ -33,4 +35,4 @@ npm run web:build:fetch
 
 ## Third-Party Assets
 
-Vendored libraries and data live in [`web/vendor/`](./vendor) with their full notices in [`THIRD_PARTY_LICENSES.txt`](./vendor/THIRD_PARTY_LICENSES.txt).
+Vendored libraries and data live in [`web/vendor/`](./vendor) with full notices in [`THIRD_PARTY_LICENSES.txt`](./vendor/THIRD_PARTY_LICENSES.txt).

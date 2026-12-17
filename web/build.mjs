@@ -126,6 +126,7 @@ function parseName(rawName) {
   let title = rawName.trim()
   const labels = []
   let quality = ''
+  let codec = ''
 
   while (true) {
     const labelMatch = title.match(/ \[([^\]]*)\]$/)
@@ -140,13 +141,19 @@ function parseName(rawName) {
     title = title.slice(0, -labelMatch[0].length).trimEnd()
   }
 
+  const codecMatch = title.match(/ \((HEVC|H\.?265|AV1)\)$/i)
+  if (codecMatch) {
+    codec = codecMatch[1].toUpperCase()
+    title = title.slice(0, -codecMatch[0].length).trimEnd()
+  }
+
   const qualMatch = title.match(/ \(([0-9]+)([pi])\)$/)
   if (qualMatch) {
     quality = qualMatch[1] + qualMatch[2]
     title = title.slice(0, -qualMatch[0].length).trimEnd()
   }
 
-  return { title, labels, quality }
+  return { title, labels, quality, codec }
 }
 
 function parseM3U(content) {
@@ -380,7 +387,6 @@ async function main() {
   const hostSet = new Set()
   const originSet = new Set()
   let crossBorderCount = 0
-  let nsfwSkipped = 0
   let totalParsed = 0
 
   for (const filename of files) {
@@ -395,17 +401,13 @@ async function main() {
 
     for (const item of items) {
       totalParsed++
-      const { title, labels, quality } = parseName(item.rawName)
+      const { title, labels, quality, codec } = parseName(item.rawName)
       const tvgId = item.tvgId
       const atIdx = tvgId.indexOf('@')
       const channelId = atIdx >= 0 ? tvgId.slice(0, atIdx) : tvgId
       const chInfo = channelId ? meta.ch[channelId] : null
 
       const isNsfw = chInfo ? chInfo[3] === 1 : false
-      if (isNsfw) {
-        nsfwSkipped++
-        continue
-      }
 
       let originCode = ''
       if (chInfo && chInfo[0]) {
@@ -446,12 +448,14 @@ async function main() {
       const hasHeaders = Boolean(item.referrer || item.userAgent)
       const isGeo = labels.includes('Geo-blocked')
       const isNot247 = labels.includes('Not 24/7')
-      const isBrowserReady = isHttps && (isHls || isMp4) && !hasHeaders
+      const isHevc = codec === 'HEVC' || codec === 'H265' || codec === 'H.265'
+      const isBrowserReady = isHttps && (isHls || isMp4) && !hasHeaders && !isHevc
 
       let flags = 0
       if (isGeo) flags |= 1
       if (isNot247) flags |= 2
       if (interlaced) flags |= 4
+      if (isNsfw) flags |= 8
       if (hasHeaders) flags |= 16
       if (isHttp) flags |= 32
       else if (!isHttps) flags |= 64
@@ -459,6 +463,7 @@ async function main() {
       if (isMpd) flags |= 256
       if (isMp4) flags |= 512
       if (isBrowserReady) flags |= 1024
+      if (isHevc) flags |= 2048
 
       const refIdx = refs.id(item.referrer)
       const uaIdx = uas.id(item.userAgent)
@@ -530,6 +535,7 @@ async function main() {
   const payloadJson = Buffer.from(JSON.stringify(payload), 'utf8')
   const payloadGz = zlib.gzipSync(payloadJson, { level: 9 })
   const topoGz = fs.readFileSync(path.join(VENDOR_DIR, 'countries-50m.json.gz'))
+  const topo110Gz = fs.readFileSync(path.join(VENDOR_DIR, 'countries-110m.json.gz'))
   const hlsGz = fs.readFileSync(path.join(VENDOR_DIR, 'hls.min.js.gz'))
 
   const safeInlineJs = file =>
@@ -543,14 +549,17 @@ async function main() {
 
   const template = fs.readFileSync(path.join(SRC_DIR, 'template.html'), 'utf8')
   const css = fs.readFileSync(path.join(SRC_DIR, 'styles.css'), 'utf8')
+  const globeJs = safeInlineJs(path.join(SRC_DIR, 'globe.js'))
   const appJs = safeInlineJs(path.join(SRC_DIR, 'app.js'))
 
   const replacements = {
     '__INLINE_CSS__': css,
     '__D3_BUNDLE__': d3Bundle,
     '__TOPO_GZ_B64__': topoGz.toString('base64'),
+    '__TOPO110_GZ_B64__': topo110Gz.toString('base64'),
     '__DATA_GZ_B64__': payloadGz.toString('base64'),
     '__HLS_GZ_B64__': hlsGz.toString('base64'),
+    '__GLOBE_JS__': globeJs,
     '__APP_JS__': appJs
   }
 
@@ -566,7 +575,7 @@ async function main() {
 
   console.log(`Built ${path.relative(ROOT, outPath)} (${formatBytes(Buffer.byteLength(html, 'utf8'))})`)
   console.log(`  Playlists:    ${files.length}`)
-  console.log(`  Streams:      ${streams.length} (parsed ${totalParsed}, skipped ${nsfwSkipped} NSFW)`)
+  console.log(`  Streams:      ${streams.length} (parsed ${totalParsed})`)
   console.log(`  Countries:    ${hostSet.size} host / ${originSet.size} origin`)
   console.log(`  Cross-border: ${crossBorderCount}`)
   console.log(`  Providers:    ${provs.list.length - 1}`)

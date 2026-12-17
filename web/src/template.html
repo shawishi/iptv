@@ -4,36 +4,37 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Meridian — Offline IPTV World Atlas</title>
-  <meta name="description" content="Explore and preview thousands of publicly available IPTV streams by host and origin country on an interactive offline 3D globe and 2D world atlas." />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230b1017'/%3E%3Cg fill='none' stroke='%23e9a63a' stroke-width='1.6'%3E%3Ccircle cx='12' cy='12' r='7.5'/%3E%3Cellipse cx='12' cy='12' rx='3.5' ry='7.5'/%3E%3Cpath d='M5 9.6h14M5 14.4h14'/%3E%3C/g%3E%3C/svg%3E" />
+  <meta name="description" content="Explore, pin, shuffle, and multi-view publicly available IPTV streams by host and origin country on a GPU-accelerated offline 3D globe and 2D world atlas." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23071220'/%3E%3Cg fill='none' stroke='%23f0b443' stroke-width='1.6'%3E%3Ccircle cx='12' cy='12' r='7.5'/%3E%3Cellipse cx='12' cy='12' rx='3.5' ry='7.5'/%3E%3Cpath d='M5 9.6h14M5 14.4h14'/%3E%3C/g%3E%3C/svg%3E" />
   <style>__INLINE_CSS__</style>
 </head>
 <body>
   <div id="app" class="app" data-view="3d" data-drawer="closed">
-    <!-- Subtle matte tactile grain overlay -->
+    <!-- Subtle tactile matte grain -->
     <div class="grain" aria-hidden="true"></div>
 
-    <!-- Full-bleed interactive globe / map stage -->
-    <main id="stage" class="stage" aria-label="Interactive IPTV world map">
-      <canvas id="map-base" class="map-canvas" aria-hidden="true"></canvas>
-      <canvas id="map-overlay" class="map-canvas map-overlay" role="img" aria-label="World map showing IPTV stream density by country"></canvas>
+    <!-- Full-bleed interactive globe / atlas stage -->
+    <main id="stage" class="stage" aria-label="Interactive IPTV world atlas">
+      <canvas id="map-gl" class="map-canvas" aria-hidden="true"></canvas>
+      <canvas id="map-2d-fallback" class="map-canvas" aria-hidden="true" hidden></canvas>
+      <canvas id="map-overlay" class="map-canvas map-overlay" role="img" aria-label="Interactive world globe showing IPTV stream density by country"></canvas>
 
       <div id="loading" class="loading" role="status" aria-live="polite">
         <div class="loading-ring" aria-hidden="true"></div>
-        <span class="loading-text">Unpacking atlas…</span>
+        <span id="loading-text" class="loading-text">Unpacking atlas…</span>
       </div>
 
       <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
     </main>
 
-    <!-- Floating top navigation chrome -->
+    <!-- Floating top navigation -->
     <header class="topbar">
       <div class="topbar-left">
-        <button id="brand-btn" class="brand surface" type="button" title="Reset globe to world view">
-          <svg class="brand-mark" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+        <button id="brand-btn" class="brand surface" type="button" title="Reset view to world">
+          <svg class="brand-mark" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.55" aria-hidden="true">
             <circle cx="12" cy="12" r="9" />
             <ellipse cx="12" cy="12" rx="4.2" ry="9" />
-            <path d="M3.5 9.2h17M3.5 14.8h17" />
+            <path d="M3.4 9.2h17.2M3.4 14.8h17.2" />
           </svg>
           <div class="brand-copy">
             <h1 class="brand-title">MERIDIAN</h1>
@@ -43,113 +44,56 @@
       </div>
 
       <div class="topbar-center">
-        <div id="search-wrap" class="search-wrap surface">
-          <svg class="icon search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+        <button id="omni-trigger" class="omni-trigger surface" type="button" aria-haspopup="dialog" aria-controls="omni-modal" title="Open omnisearch (Ctrl/Cmd+K or /)">
+          <svg class="omni-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
             <circle cx="11" cy="11" r="7" />
             <path d="m20 20-3.5-3.5" stroke-linecap="round" />
           </svg>
-          <input
-            id="global-search"
-            class="search-input"
-            type="search"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder="Search countries, channels, languages…"
-            aria-label="Search countries, channels, languages, or providers"
-            aria-expanded="false"
-            aria-controls="search-results"
-          />
-          <button id="search-clear" class="icon-btn icon-btn-xs" type="button" aria-label="Clear search" hidden>
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6 6 18M6 6l12 12" stroke-linecap="round"/></svg>
-          </button>
-          <kbd id="search-kbd" class="kbd" aria-hidden="true">/</kbd>
-        </div>
-        <div id="search-results" class="search-results surface-strong" role="listbox" aria-label="Search results" hidden></div>
+          <span id="omni-trigger-text" class="omni-trigger-text">Search countries, channels, commands…</span>
+          <kbd id="omni-kbd" class="kbd" aria-hidden="true">⌘K</kbd>
+        </button>
       </div>
 
       <nav class="topbar-right" aria-label="Atlas controls">
-        <div class="segmented surface" role="group" aria-label="Country attribution mode" id="mode-group">
-          <button class="seg-btn" type="button" data-mode="host" aria-pressed="false" title="Match streams by their host/playlist market (e.g. au_samsung.m3u → Australia)">Host</button>
-          <button class="seg-btn" type="button" data-mode="origin" aria-pressed="false" title="Match streams by the channel's home/origin country (e.g. BBC.uk → UK)">Origin</button>
-          <button class="seg-btn is-active" type="button" data-mode="both" aria-pressed="true" title="Show streams hosted in or originating from each country">Both</button>
+        <div class="combo-pill surface desktop-only" role="group" aria-label="Attribution mode and projection">
+          <div class="seg-group" id="mode-group" role="group" aria-label="Country attribution mode">
+            <button class="seg-btn" type="button" data-mode="host" aria-pressed="false" title="Count streams by host/playlist market (e.g. au_samsung.m3u → Australia)">Host</button>
+            <button class="seg-btn" type="button" data-mode="origin" aria-pressed="false" title="Count streams by channel origin country (e.g. BBC.uk → UK)">Origin</button>
+            <button class="seg-btn is-active" type="button" data-mode="both" aria-pressed="true" title="Include both hosted and origin streams for each country">Both</button>
+          </div>
+          <span class="divider-v" aria-hidden="true"></span>
+          <div class="seg-group" id="proj-group" role="group" aria-label="Map projection">
+            <button class="seg-btn seg-neutral is-active" type="button" data-proj="3d" aria-pressed="true" title="3D Globe (G)">3D</button>
+            <button class="seg-btn seg-neutral" type="button" data-proj="2d" aria-pressed="false" title="2D Natural Earth Atlas (G)">2D</button>
+          </div>
         </div>
 
-        <div class="segmented surface" role="group" aria-label="Map projection" id="proj-group">
-          <button class="seg-btn is-active" type="button" data-proj="3d" aria-pressed="true" title="3D Globe (G)">3D</button>
-          <button class="seg-btn" type="button" data-proj="2d" aria-pressed="false" title="2D Natural Earth Atlas (G)">2D</button>
-        </div>
-
-        <button id="filters-btn" class="ctrl-btn surface" type="button" aria-expanded="false" aria-controls="filter-popover">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-            <path d="M4 6h16M7 12h10M10 18h4" stroke-linecap="round" />
-          </svg>
-          <span class="ctrl-label">Filters</span>
-          <span id="filters-badge" class="badge" hidden>0</span>
-        </button>
-
-        <div class="tool-group surface" role="group" aria-label="Atlas utilities">
-          <button id="saved-btn" class="icon-btn" type="button" title="Saved favorites & recent" aria-label="Saved favorites and recent">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.65"><path d="m12 3.4 2.65 5.38 5.93.86-4.29 4.18 1.01 5.9L12 16.93l-5.3 2.79 1.01-5.9-4.29-4.18 5.93-.86L12 3.4Z" stroke-linejoin="round"/></svg>
-            <span id="saved-badge" class="dot-badge" hidden>0</span>
-          </button>
-          <button id="directory-btn" class="icon-btn" type="button" title="All countries directory" aria-label="All countries directory">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.65"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" stroke-linecap="round"/></svg>
-          </button>
-          <button id="surprise-btn" class="icon-btn" type="button" title="Surprise me — fly to a random country (S)" aria-label="Surprise me, random country">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.65"><circle cx="12" cy="12" r="9"/><polygon points="15.8 8.2 13.7 13.7 8.2 15.8 10.3 10.3 15.8 8.2" stroke-linejoin="round"/></svg>
+        <div class="tool-pill surface" role="group" aria-label="Workspace actions">
+          <button id="filters-btn" class="pill-btn" type="button" aria-expanded="false" aria-controls="filter-popover" title="Filter catalog">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" stroke-linecap="round"/></svg>
+            <span class="pill-label">Filters</span>
+            <span id="filters-badge" class="badge" hidden>0</span>
           </button>
           <span class="divider-v" aria-hidden="true"></span>
-          <button id="terminator-btn" class="icon-btn is-on" type="button" aria-pressed="true" title="Toggle live day/night shadow (N)" aria-label="Toggle live day/night shadow">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.65"><path d="M20.4 14.5A8.5 8.5 0 0 1 9.5 3.6a8.5 8.5 0 1 0 10.9 10.9Z" stroke-linejoin="round"/></svg>
+          <button id="mv-btn" class="pill-btn" type="button" title="Open Multi-View studio (M)" aria-label="Open Multi-View">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="4.5" width="7" height="6.2" rx="1.3"/><rect x="13.5" y="4.5" width="7" height="6.2" rx="1.3"/><rect x="3.5" y="13.3" width="7" height="6.2" rx="1.3"/><rect x="13.5" y="13.3" width="7" height="6.2" rx="1.3"/></svg>
+            <span class="pill-label">Multi</span>
+            <span id="mv-badge" class="badge badge-teal" hidden>0</span>
           </button>
-          <button id="rotate-btn" class="icon-btn is-on" type="button" aria-pressed="true" title="Toggle gentle globe spin (R)" aria-label="Toggle auto-rotate">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.65"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4.5h-4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="divider-v" aria-hidden="true"></span>
+          <button id="saved-btn" class="icon-btn" type="button" title="Pinned, favorites & recent" aria-label="Pinned, favorites and recent">
+            <svg viewBox="0 0 24 24" width="15.5" height="15.5" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m12 3.4 2.65 5.38 5.93.86-4.29 4.18 1.01 5.9L12 16.93l-5.3 2.79 1.01-5.9-4.29-4.18 5.93-.86L12 3.4Z" stroke-linejoin="round"/></svg>
+            <span id="saved-badge" class="dot-badge" hidden>0</span>
           </button>
-          <button id="theme-btn" class="icon-btn" type="button" title="Switch Night / Daylight atlas" aria-label="Switch color theme">
-            <svg id="theme-icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.65"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2.5 12h2M19.5 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" stroke-linecap="round"/></svg>
-            <svg id="theme-icon-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.65" hidden><path d="M20.4 14.5A8.5 8.5 0 0 1 9.5 3.6a8.5 8.5 0 1 0 10.9 10.9Z" stroke-linejoin="round"/></svg>
-          </button>
-          <button id="load-btn" class="icon-btn" type="button" title="Load local streams/ folder or .m3u files" aria-label="Load local M3U files or streams folder">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.65"><path d="M3.5 7.5a2 2 0 0 1 2-2h4.2l1.8 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7.5Z" stroke-linejoin="round"/><path d="M12 11v5M9.5 13.5 12 11l2.5 2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <button id="settings-btn" class="icon-btn" type="button" aria-expanded="false" aria-controls="settings-popover" title="View, resolution & playlist settings" aria-label="Settings">
+            <svg viewBox="0 0 24 24" width="15.5" height="15.5" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
           </button>
         </div>
-
-        <button id="mobile-menu-btn" class="icon-btn surface mobile-only" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="More options">
-          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="5.5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="18.5" r="1"/></svg>
-        </button>
       </nav>
     </header>
 
-    <!-- Mobile overflow menu -->
-    <div id="mobile-menu" class="popover surface-strong mobile-menu" hidden>
-      <div class="mobile-menu-row">
-        <span class="field-label">Country mode</span>
-        <div class="segmented segmented-inline" id="mobile-mode-group">
-          <button class="seg-btn" type="button" data-mode="host">Host</button>
-          <button class="seg-btn" type="button" data-mode="origin">Origin</button>
-          <button class="seg-btn is-active" type="button" data-mode="both">Both</button>
-        </div>
-      </div>
-      <div class="mobile-menu-row">
-        <span class="field-label">Projection</span>
-        <div class="segmented segmented-inline" id="mobile-proj-group">
-          <button class="seg-btn is-active" type="button" data-proj="3d">3D Globe</button>
-          <button class="seg-btn" type="button" data-proj="2d">2D Atlas</button>
-        </div>
-      </div>
-      <div class="mobile-menu-actions">
-        <button class="menu-item" type="button" data-action="directory">All countries</button>
-        <button class="menu-item" type="button" data-action="saved">Saved &amp; recent</button>
-        <button class="menu-item" type="button" data-action="surprise">Surprise country</button>
-        <button class="menu-item" type="button" data-action="terminator">Toggle day/night shadow</button>
-        <button class="menu-item" type="button" data-action="rotate">Toggle auto-rotate</button>
-        <button class="menu-item" type="button" data-action="theme">Switch Night / Daylight</button>
-        <button class="menu-item" type="button" data-action="load">Load local .m3u / folder</button>
-      </div>
-    </div>
-
     <!-- Global filter popover -->
-    <section id="filter-popover" class="popover filter-popover surface-strong" aria-label="Stream filters" hidden>
+    <section id="filter-popover" class="popover filter-popover surface-strong" aria-label="Filter catalog" hidden>
       <div class="popover-head">
         <h2 class="popover-title">Filter Catalog</h2>
         <button id="filter-close" class="icon-btn icon-btn-xs" type="button" aria-label="Close filters">
@@ -194,10 +138,12 @@
         </label>
       </div>
       <div class="toggle-chips" role="group" aria-label="Quick stream flags">
-        <button id="f-browser" class="chip-toggle" type="button" aria-pressed="false" title="HTTPS HLS/MP4 with no custom HTTP headers">Browser-ready</button>
+        <button id="f-browser" class="chip-toggle" type="button" aria-pressed="false" title="HTTPS HLS/MP4 without custom headers or HEVC">Browser-ready</button>
         <button id="f-nogeo" class="chip-toggle" type="button" aria-pressed="false">Hide Geo-blocked</button>
         <button id="f-247" class="chip-toggle" type="button" aria-pressed="false">24/7 only</button>
-        <button id="f-cross" class="chip-toggle" type="button" aria-pressed="false" title="Streams whose channel origin differs from host playlist country">Cross-border</button>
+        <button id="f-cross" class="chip-toggle" type="button" aria-pressed="false" title="Channel origin differs from host playlist country">Cross-border</button>
+        <button id="f-noday" class="chip-toggle" type="button" aria-pressed="false" title="Only show countries currently in daytime">Daytime now</button>
+        <button id="f-pinned" class="chip-toggle" type="button" aria-pressed="false" title="Only show pinned streams">Pinned only</button>
       </div>
       <div class="popover-foot">
         <span id="filter-summary" class="muted mono-sm"></span>
@@ -205,51 +151,115 @@
       </div>
     </section>
 
-    <!-- Local file / folder loader popover -->
-    <section id="load-popover" class="popover load-popover surface-strong" aria-label="Load local playlists" hidden>
+    <!-- View, Playback & Local Playlist Settings popover -->
+    <section id="settings-popover" class="popover settings-popover surface-strong" aria-label="Atlas settings" hidden>
       <div class="popover-head">
-        <h2 class="popover-title">Load Local Playlists</h2>
-        <button id="load-close" class="icon-btn icon-btn-xs" type="button" aria-label="Close">
+        <h2 class="popover-title">Atlas &amp; Playback</h2>
+        <button id="settings-close" class="icon-btn icon-btn-xs" type="button" aria-label="Close settings">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6 6 18M6 6l12 12" stroke-linecap="round"/></svg>
         </button>
       </div>
-      <p class="load-copy">All streams from this repository are already embedded offline. You can also load an updated local <code>streams/</code> folder or individual <code>.m3u</code> files right in your browser, or drop them anywhere on the map.</p>
-      <div class="load-actions">
-        <button id="pick-folder-btn" class="btn btn-primary" type="button">Choose streams/ folder</button>
-        <button id="pick-files-btn" class="btn" type="button">Choose .m3u files</button>
-      </div>
-      <div id="load-source-meta" class="load-meta mono-sm muted"></div>
-      <button id="restore-bundled-btn" class="text-btn" type="button" hidden>Restore embedded catalog</button>
-      <input id="input-folder" type="file" webkitdirectory multiple accept=".m3u,.m3u8" hidden />
-      <input id="input-files" type="file" multiple accept=".m3u,.m3u8" hidden />
-    </section>
 
-    <!-- Keyboard shortcuts popover -->
-    <section id="keys-popover" class="popover keys-popover surface-strong" aria-label="Keyboard shortcuts" hidden>
-      <div class="popover-head">
-        <h2 class="popover-title">Shortcuts</h2>
-        <button id="keys-close" class="icon-btn icon-btn-xs" type="button" aria-label="Close shortcuts">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6 6 18M6 6l12 12" stroke-linecap="round"/></svg>
-        </button>
+      <div class="settings-section mobile-block">
+        <div class="setting-row">
+          <span class="setting-label">Country mode</span>
+          <div class="seg-group seg-boxed" id="mobile-mode-group">
+            <button class="seg-btn" type="button" data-mode="host">Host</button>
+            <button class="seg-btn" type="button" data-mode="origin">Origin</button>
+            <button class="seg-btn is-active" type="button" data-mode="both">Both</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">Projection</span>
+          <div class="seg-group seg-boxed" id="mobile-proj-group">
+            <button class="seg-btn seg-neutral is-active" type="button" data-proj="3d">3D</button>
+            <button class="seg-btn seg-neutral" type="button" data-proj="2d">2D</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">Discover</span>
+          <div class="inline-actions">
+            <button id="m-wander" class="btn btn-xs" type="button">Fly random</button>
+            <button id="m-surprise" class="btn btn-xs btn-primary" type="button">Surprise me</button>
+          </div>
+        </div>
       </div>
-      <dl class="keys-list">
-        <div><dt><kbd>/</kbd> <kbd>⌘K</kbd></dt><dd>Search catalog</dd></div>
-        <div><dt><kbd>G</kbd></dt><dd>Switch 3D globe / 2D atlas</dd></div>
-        <div><dt><kbd>R</kbd></dt><dd>Toggle gentle auto-rotate</dd></div>
-        <div><dt><kbd>N</kbd></dt><dd>Toggle day/night shadow</dd></div>
-        <div><dt><kbd>S</kbd></dt><dd>Fly to random country</dd></div>
-        <div><dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Previous / next stream</dd></div>
-        <div><dt><kbd>Space</kbd></dt><dd>Play / pause preview</dd></div>
-        <div><dt><kbd>F</kbd></dt><dd>Favorite playing stream</dd></div>
-        <div><dt><kbd>Esc</kbd></dt><dd>Close panel or theater</dd></div>
-      </dl>
+
+      <div class="settings-section">
+        <div class="section-kicker">Playback Defaults</div>
+        <label class="setting-row">
+          <span class="setting-label">Pinned resolution<small class="setting-hint">Applied to new streams</small></span>
+          <select id="s-res-pref" class="select select-sm">
+            <option value="auto">Auto (ABR)</option>
+            <option value="max">Highest available</option>
+            <option value="2160">Up to 4K</option>
+            <option value="1080">Up to 1080p</option>
+            <option value="720">Up to 720p</option>
+            <option value="480">Up to 480p</option>
+            <option value="360">Up to 360p</option>
+            <option value="min">Lowest (data saver)</option>
+          </select>
+        </label>
+        <label class="setting-row">
+          <span class="setting-label">Multi-View resolution</span>
+          <select id="s-mv-res-pref" class="select select-sm">
+            <option value="720">Up to 720p</option>
+            <option value="480">Up to 480p</option>
+            <option value="360">Up to 360p</option>
+            <option value="min">Lowest (fastest)</option>
+            <option value="auto">Auto (ABR)</option>
+            <option value="1080">Up to 1080p</option>
+            <option value="max">Highest available</option>
+          </select>
+        </label>
+        <div class="setting-row">
+          <span class="setting-label">Auto-skip in shuffle<small class="setting-hint">Skip offline feeds after 3s</small></span>
+          <button id="s-autoskip" class="switch" type="button" role="switch" aria-checked="true" aria-label="Auto-skip unavailable streams in shuffle"></button>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="section-kicker">Appearance</div>
+        <div class="setting-row">
+          <span class="setting-label">Theme <kbd class="kbd-inline">T</kbd></span>
+          <div class="seg-group seg-boxed" id="theme-group">
+            <button class="seg-btn seg-neutral is-active" type="button" data-theme="dark">Night</button>
+            <button class="seg-btn seg-neutral" type="button" data-theme="light">Daylight</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">Day/night terminator <kbd class="kbd-inline">N</kbd></span>
+          <button id="s-terminator" class="switch" type="button" role="switch" aria-checked="true" aria-label="Toggle day/night terminator"></button>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">Night broadcast glow</span>
+          <button id="s-lights" class="switch" type="button" role="switch" aria-checked="true" aria-label="Toggle night-side broadcast glow"></button>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">Gentle globe spin <kbd class="kbd-inline">R</kbd></span>
+          <button id="s-rotate" class="switch" type="button" role="switch" aria-checked="true" aria-label="Toggle auto-rotate"></button>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="section-kicker">Local Catalog</div>
+        <div id="load-source-meta" class="load-meta mono-xs muted"></div>
+        <div class="inline-actions">
+          <button id="pick-folder-btn" class="btn btn-xs" type="button">Load streams/</button>
+          <button id="pick-files-btn" class="btn btn-xs" type="button">Load .m3u</button>
+          <button id="restore-bundled-btn" class="text-btn" type="button" hidden>Restore</button>
+        </div>
+        <p id="renderer-meta" class="load-meta mono-xs muted"></p>
+        <input id="input-folder" type="file" webkitdirectory multiple accept=".m3u,.m3u8" hidden />
+        <input id="input-files" type="file" multiple accept=".m3u,.m3u8" hidden />
+      </div>
     </section>
 
     <!-- Right floating inspector drawer (Country / Directory / Saved) -->
     <aside id="drawer" class="drawer surface-strong" aria-label="Channel inspector" aria-hidden="true">
       <div class="drawer-head">
         <div class="drawer-title-wrap">
-          <button id="drawer-back" class="icon-btn icon-btn-xs" type="button" aria-label="Back to countries" hidden>
+          <button id="drawer-back" class="icon-btn icon-btn-xs" type="button" aria-label="All countries" title="All countries" hidden>
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m15 18-6-6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
           <span id="drawer-flag" class="drawer-flag" aria-hidden="true"></span>
@@ -259,11 +269,14 @@
           </div>
         </div>
         <div class="drawer-head-actions">
-          <button id="drawer-export" class="icon-btn icon-btn-sm" type="button" title="Download visible streams as .m3u" aria-label="Download visible streams as M3U" hidden>
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <button id="drawer-mv" class="icon-btn icon-btn-sm" type="button" title="Open top streams in Multi-View" aria-label="Open in Multi-View" hidden>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.5" y="4.5" width="7" height="6.2" rx="1.2"/><rect x="13.5" y="4.5" width="7" height="6.2" rx="1.2"/><rect x="3.5" y="13.3" width="7" height="6.2" rx="1.2"/><rect x="13.5" y="13.3" width="7" height="6.2" rx="1.2"/></svg>
           </button>
-          <button id="drawer-shuffle" class="icon-btn icon-btn-sm" type="button" title="Play a random stream from this list" aria-label="Play random stream" hidden>
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><polygon points="6 4 20 12 6 20 6 4" stroke-linejoin="round"/></svg>
+          <button id="drawer-shuffle" class="icon-btn icon-btn-sm" type="button" title="Shuffle & play from this list" aria-label="Shuffle play" hidden>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button id="drawer-export" class="icon-btn icon-btn-sm" type="button" title="Download visible streams as .m3u" aria-label="Download M3U" hidden>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
           <button id="drawer-close" class="icon-btn icon-btn-sm" type="button" aria-label="Close panel">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6 6 18M6 6l12 12" stroke-linecap="round"/></svg>
@@ -271,28 +284,38 @@
         </div>
       </div>
 
-      <!-- Country view attribution breakdown / Saved tabs -->
+      <!-- Country category mix bar -->
+      <div id="cat-mix" class="cat-mix" hidden aria-label="Category breakdown"></div>
+
+      <!-- Tabs -->
       <div id="drawer-tabs" class="drawer-tabs" role="tablist" hidden></div>
 
-      <!-- Drawer filter strip -->
+      <!-- Drawer controls -->
       <div id="drawer-controls" class="drawer-controls">
         <div class="drawer-search-row">
           <div class="mini-search">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5" stroke-linecap="round"/></svg>
+            <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5" stroke-linecap="round"/></svg>
             <input id="drawer-search" type="search" autocomplete="off" spellcheck="false" placeholder="Filter…" aria-label="Filter list" />
           </div>
           <select id="drawer-sort" class="select select-sm" aria-label="Sort order"></select>
         </div>
-        <div id="drawer-cats" class="cat-strip" role="group" aria-label="Filter by category" hidden></div>
+        <div id="drawer-cats-wrap" class="cat-strip-wrap" hidden>
+          <div id="drawer-cats" class="cat-strip" role="group" aria-label="Filter by category"></div>
+          <div class="cat-scroll-btns" aria-hidden="true">
+            <button id="cats-prev" class="cat-arrow" type="button" tabindex="-1">‹</button>
+            <button id="cats-next" class="cat-arrow" type="button" tabindex="-1">›</button>
+          </div>
+        </div>
         <div id="drawer-subfilters" class="drawer-subfilters" hidden>
           <select id="drawer-prov" class="select select-xs" aria-label="Filter by provider" hidden></select>
           <button id="d-browser" class="chip-toggle chip-xs" type="button" aria-pressed="false">Browser-ready</button>
           <button id="d-nogeo" class="chip-toggle chip-xs" type="button" aria-pressed="false">No geo-block</button>
           <button id="d-247" class="chip-toggle chip-xs" type="button" aria-pressed="false">24/7</button>
+          <button id="d-pinned" class="chip-toggle chip-xs" type="button" aria-pressed="false">Pinned</button>
         </div>
       </div>
 
-      <!-- Virtualized scroll viewport -->
+      <!-- Virtualized list -->
       <div id="drawer-list-wrap" class="drawer-list-wrap" tabindex="0">
         <div id="drawer-spacer" class="drawer-spacer">
           <div id="drawer-items" class="drawer-items"></div>
@@ -305,40 +328,52 @@
       </div>
     </aside>
 
-    <!-- Bottom floating dock: Player + Legend + Zoom -->
+    <!-- Bottom floating dock -->
     <footer class="bottombar" id="bottombar">
       <div class="bottom-left">
-        <!-- Floating live stream preview player -->
+        <!-- Floating single-stream preview player -->
         <section id="player" class="player surface-strong" aria-label="Stream preview player" hidden>
           <div class="player-bar">
-            <div class="player-ident">
+            <button id="player-ident-btn" class="player-ident" type="button" title="Jump to this stream's country">
               <span id="player-flag" class="player-flag" aria-hidden="true"></span>
               <div class="player-meta">
                 <div class="player-title-row">
                   <strong id="player-title" class="player-title">—</strong>
                   <span id="player-status" class="status-tag">IDLE</span>
                 </div>
-                <span id="player-sub" class="player-sub mono-sm muted"></span>
+                <span id="player-sub" class="player-sub mono-xs muted"></span>
               </div>
-            </div>
+            </button>
             <div class="player-win-btns">
               <button id="p-prev" class="icon-btn icon-btn-xs" type="button" title="Previous stream ([)" aria-label="Previous stream">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 20 9 12l10-8v16ZM5 5v14" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M19 20 9 12l10-8v16ZM5 5v14" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <button id="p-shuffle" class="icon-btn icon-btn-xs" type="button" title="Toggle shuffle (H)" aria-label="Toggle shuffle" aria-pressed="false">
+                <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </button>
               <button id="p-next" class="icon-btn icon-btn-xs" type="button" title="Next stream (])" aria-label="Next stream">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m5 4 10 8-10 8V4ZM19 5v14" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m5 4 10 8-10 8V4ZM19 5v14" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <button id="p-pin" class="icon-btn icon-btn-xs" type="button" title="Pin stream (P)" aria-label="Pin stream" aria-pressed="false">
+                <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1v3.76Z" stroke-linejoin="round"/></svg>
               </button>
               <button id="p-fav" class="icon-btn icon-btn-xs" type="button" title="Favorite stream (F)" aria-label="Toggle favorite" aria-pressed="false">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75"><path d="m12 3.4 2.65 5.38 5.93.86-4.29 4.18 1.01 5.9L12 16.93l-5.3 2.79 1.01-5.9-4.29-4.18 5.93-.86L12 3.4Z" stroke-linejoin="round"/></svg>
+                <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3.4 2.65 5.38 5.93.86-4.29 4.18 1.01 5.9L12 16.93l-5.3 2.79 1.01-5.9-4.29-4.18 5.93-.86L12 3.4Z" stroke-linejoin="round"/></svg>
               </button>
-              <button id="p-theater" class="icon-btn icon-btn-xs" type="button" title="Expand / shrink player" aria-label="Toggle theater size">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <button id="p-add-mv" class="icon-btn icon-btn-xs" type="button" title="Send to Multi-View (B)" aria-label="Add to Multi-View">
+                <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="7.5" height="6.5" rx="1.2"/><rect x="13.5" y="4" width="7.5" height="6.5" rx="1.2"/><rect x="3" y="13.5" width="7.5" height="6.5" rx="1.2"/><path d="M17.25 14v5.5M14.5 16.75H20" stroke-linecap="round"/></svg>
+              </button>
+              <button id="p-pip" class="icon-btn icon-btn-xs" type="button" title="Picture-in-Picture" aria-label="Picture in Picture" hidden>
+                <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="5" rx="1" fill="currentColor" stroke="none"/></svg>
+              </button>
+              <button id="p-theater" class="icon-btn icon-btn-xs" type="button" title="Expand / shrink (Z)" aria-label="Toggle theater size">
+                <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </button>
               <button id="p-min" class="icon-btn icon-btn-xs" type="button" title="Minimize player" aria-label="Minimize player">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M5 12h14" stroke-linecap="round"/></svg>
+                <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M5 12h14" stroke-linecap="round"/></svg>
               </button>
               <button id="p-close" class="icon-btn icon-btn-xs" type="button" title="Close player" aria-label="Close player">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6 6 18M6 6l12 12" stroke-linecap="round"/></svg>
+                <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6 6 18M6 6l12 12" stroke-linecap="round"/></svg>
               </button>
             </div>
           </div>
@@ -350,33 +385,60 @@
               <p id="player-state-msg" class="player-state-msg"></p>
               <div id="player-state-actions" class="player-state-actions"></div>
             </div>
+            <div id="autoskip-bar" class="autoskip-bar" hidden>
+              <span id="autoskip-text">Skipping to next shuffled stream…</span>
+              <button id="autoskip-stay" class="text-btn" type="button">Stay</button>
+            </div>
+          </div>
+
+          <!-- Feed / mirror searchable selector (never truncates!) -->
+          <div id="player-mirrors" class="player-mirrors" hidden>
+            <button id="m-prev-btn" class="mirror-step" type="button" title="Previous feed (,)" aria-label="Previous feed">‹</button>
+            <button id="m-picker-btn" class="mirror-picker-btn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="mirror-popover">
+              <span id="m-picker-label" class="mirror-picker-label"></span>
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <button id="m-next-btn" class="mirror-step" type="button" title="Next feed (.)" aria-label="Next feed">›</button>
           </div>
 
           <div class="player-foot">
             <div class="player-tools">
               <button id="p-copy-url" class="chip-btn" type="button" title="Copy direct stream URL">Copy URL</button>
-              <button id="p-copy-mpv" class="chip-btn" type="button" title="Copy mpv command including custom headers">mpv</button>
-              <button id="p-copy-vlc" class="chip-btn" type="button" title="Copy VLC command including custom headers">VLC</button>
+              <button id="p-copy-mpv" class="chip-btn" type="button" title="Copy mpv command with headers">mpv</button>
+              <button id="p-copy-vlc" class="chip-btn" type="button" title="Copy VLC command with headers">VLC</button>
               <button id="p-dl-m3u" class="chip-btn" type="button" title="Download single-stream .m3u with #EXTVLCOPT">.m3u</button>
-              <a id="p-website" class="chip-btn" target="_blank" rel="noopener noreferrer" hidden>Site ↗</a>
+              <button id="p-info-btn" class="chip-btn" type="button" aria-expanded="false" aria-controls="p-info-panel" title="Stream technical details">Info</button>
             </div>
             <div class="player-tech">
-              <select id="p-level" class="select select-xs" aria-label="Stream quality level" hidden></select>
+              <div class="res-pin-wrap">
+                <select id="p-level" class="select select-xs" aria-label="Stream resolution"></select>
+                <button id="p-res-pin" class="icon-btn icon-btn-xxs" type="button" title="Pin resolution policy as default for future streams" aria-label="Pin resolution as default" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" width="11.5" height="11.5" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                </button>
+              </div>
               <select id="p-audio" class="select select-xs" aria-label="Audio track" hidden></select>
               <span id="p-telemetry" class="mono-xs muted"></span>
             </div>
           </div>
 
-          <div id="player-mirrors" class="player-mirrors" hidden></div>
+          <div id="p-info-panel" class="p-info-panel" hidden></div>
         </section>
 
-        <!-- Quiet cartographic legend & region jump -->
+        <!-- Pinned quick-dial dock -->
+        <div id="pinned-dock" class="pinned-dock surface" hidden aria-label="Pinned streams">
+          <div id="pinned-chips" class="pinned-chips"></div>
+          <button id="pinned-open-mv" class="icon-btn icon-btn-xs" type="button" title="Open pinned streams in Multi-View" aria-label="Open pinned streams in Multi-View">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="4.5" width="7" height="6.2" rx="1.2"/><rect x="13.5" y="4.5" width="7" height="6.2" rx="1.2"/><rect x="3.5" y="13.3" width="7" height="6.2" rx="1.2"/><rect x="13.5" y="13.3" width="7" height="6.2" rx="1.2"/></svg>
+          </button>
+        </div>
+
+        <!-- Quiet cartographic legend -->
         <div id="legend-bar" class="legend surface">
           <div class="legend-scale" title="Log-scaled stream count per country">
             <span class="mono-xs muted">0</span>
             <span class="legend-swatch-zero"></span>
             <span class="legend-ramp"></span>
-            <span id="legend-max" class="mono-xs muted">3.4k</span>
+            <span id="legend-max" class="mono-xs muted">4.1k</span>
           </div>
           <span class="divider-v" aria-hidden="true"></span>
           <div id="arc-legend" class="arc-legend" hidden>
@@ -406,29 +468,154 @@
         </div>
       </div>
 
+      <!-- Center discovery pill -->
+      <div id="discover-dock" class="discover-dock surface" role="group" aria-label="Discover streams">
+        <button id="wander-btn" class="disc-btn" type="button" title="Fly to a random country (W)">
+          <svg viewBox="0 0 24 24" width="14.5" height="14.5" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polygon points="15.8 8.2 13.7 13.7 8.2 15.8 10.3 10.3 15.8 8.2" stroke-linejoin="round"/></svg>
+          <span>Fly random</span>
+        </button>
+        <span class="divider-v" aria-hidden="true"></span>
+        <button id="surprise-btn" class="disc-btn disc-btn-accent" type="button" title="Pick and play a random live channel anywhere on Earth (S)">
+          <svg viewBox="0 0 24 24" width="14.5" height="14.5" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z" stroke-linejoin="round"/></svg>
+          <span>Surprise me</span>
+        </button>
+        <span class="divider-v" aria-hidden="true"></span>
+        <button id="shuffle-btn" class="disc-btn" type="button" aria-pressed="false" title="Toggle shuffled channel surfing (H)">
+          <svg viewBox="0 0 24 24" width="14.5" height="14.5" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Shuffle</span>
+        </button>
+      </div>
+
       <div class="bottom-right">
         <button id="browse-pill" class="ctrl-btn surface" type="button">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" stroke-linecap="round"/></svg>
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" stroke-linecap="round"/></svg>
           <span>Browse countries</span>
         </button>
         <div class="zoom-group surface" role="group" aria-label="Map zoom controls">
           <button id="zoom-in" class="icon-btn icon-btn-sm" type="button" title="Zoom in" aria-label="Zoom in">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>
+            <svg viewBox="0 0 24 24" width="14.5" height="14.5" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>
           </button>
           <button id="zoom-out" class="icon-btn icon-btn-sm" type="button" title="Zoom out" aria-label="Zoom out">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M5 12h14" stroke-linecap="round"/></svg>
+            <svg viewBox="0 0 24 24" width="14.5" height="14.5" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M5 12h14" stroke-linecap="round"/></svg>
           </button>
           <button id="zoom-reset" class="icon-btn icon-btn-sm" type="button" title="Reset view" aria-label="Reset map view">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke-linecap="round"/></svg>
+            <svg viewBox="0 0 24 24" width="14.5" height="14.5" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke-linecap="round"/></svg>
           </button>
-          <button id="keys-btn" class="icon-btn icon-btn-sm hide-xs" type="button" title="Keyboard shortcuts" aria-label="Keyboard shortcuts" aria-expanded="false" aria-controls="keys-popover">
+          <button id="keys-btn" class="icon-btn icon-btn-sm hide-xs" type="button" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">
             <span class="mono-xs">?</span>
           </button>
         </div>
       </div>
     </footer>
 
-    <!-- Full-window drop zone indicator -->
+    <!-- Upward searchable Feed / Mirror selector popover -->
+    <div id="mirror-popover" class="mirror-popover surface-strong" role="dialog" aria-label="Select stream feed" hidden>
+      <div id="mirror-search-wrap" class="mirror-search-wrap">
+        <input id="mirror-search" type="search" autocomplete="off" spellcheck="false" placeholder="Filter feeds by host, feed, resolution…" aria-label="Filter feeds" />
+        <span id="mirror-count" class="mono-xs muted"></span>
+      </div>
+      <div id="mirror-list" class="mirror-list" role="listbox"></div>
+    </div>
+
+    <!-- Centered Omnisearch Command Palette (Ctrl/Cmd+K) -->
+    <div id="omni-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Omnisearch command palette" hidden>
+      <div class="omni-card surface-strong">
+        <div class="omni-head">
+          <svg class="omni-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.85" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" stroke-linecap="round" />
+          </svg>
+          <input id="omni-input" class="omni-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search countries, channels (e.g. uk news), or type > for commands…" aria-label="Omnisearch" />
+          <span id="omni-mode-tag" class="tag tag-teal" hidden>Add to Multi-View</span>
+          <button id="omni-clear" class="icon-btn icon-btn-xs" type="button" aria-label="Clear" hidden>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M18 6 6 18M6 6l12 12" stroke-linecap="round"/></svg>
+          </button>
+          <kbd class="kbd">Esc</kbd>
+        </div>
+        <div id="omni-body" class="omni-body" role="listbox"></div>
+        <div class="omni-foot mono-xs muted">
+          <span id="omni-status"></span>
+          <span class="omni-hints"><kbd>↑</kbd><kbd>↓</kbd> navigate · <kbd>↵</kbd> select · tip: <code>&gt;</code> commands</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Centered Keyboard Shortcuts Modal -->
+    <div id="keys-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" hidden>
+      <div class="keys-card surface-strong">
+        <div class="popover-head">
+          <h2 class="popover-title">Keyboard Shortcuts</h2>
+          <button id="keys-close" class="icon-btn icon-btn-xs" type="button" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6 6 18M6 6l12 12" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <div class="keys-cols">
+          <dl class="keys-list">
+            <div class="keys-cat">Navigation &amp; Discovery</div>
+            <div><dt><kbd>⌘K</kbd> <kbd>/</kbd></dt><dd>Omnisearch palette</dd></div>
+            <div><dt><kbd>S</kbd></dt><dd>Surprise me (random channel)</dd></div>
+            <div><dt><kbd>W</kbd></dt><dd>Fly somewhere random</dd></div>
+            <div><dt><kbd>H</kbd></dt><dd>Toggle shuffle mode</dd></div>
+            <div><dt><kbd>M</kbd></dt><dd>Toggle Multi-View studio</dd></div>
+            <div><dt><kbd>1</kbd>–<kbd>9</kbd></dt><dd>Tune pinned stream (or solo tile)</dd></div>
+            <div><dt><kbd>Esc</kbd></dt><dd>Close modal, studio, or drawer</dd></div>
+          </dl>
+          <dl class="keys-list">
+            <div class="keys-cat">Playback &amp; Atlas</div>
+            <div><dt><kbd>Space</kbd></dt><dd>Play / pause stream</dd></div>
+            <div><dt><kbd>V</kbd></dt><dd>Mute / unmute stream</dd></div>
+            <div><dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Previous / next stream</dd></div>
+            <div><dt><kbd>,</kbd> <kbd>.</kbd></dt><dd>Previous / next mirror feed</dd></div>
+            <div><dt><kbd>P</kbd> / <kbd>F</kbd></dt><dd>Pin / favorite stream</dd></div>
+            <div><dt><kbd>B</kbd> / <kbd>Z</kbd></dt><dd>Add to Multi-View / theater</dd></div>
+            <div><dt><kbd>G</kbd> <kbd>T</kbd> <kbd>N</kbd> <kbd>R</kbd></dt><dd>3D/2D · theme · shadow · spin</dd></div>
+          </dl>
+        </div>
+      </div>
+    </div>
+
+    <!-- Multi-View Studio Overlay -->
+    <section id="mv-overlay" class="mv-overlay" role="dialog" aria-modal="true" aria-label="Multi-View Studio" hidden>
+      <header class="mv-bar">
+        <div class="mv-bar-left">
+          <strong class="mv-title">Multi-View</strong>
+          <span id="mv-count-label" class="mono-xs muted">0 / 4</span>
+          <div class="seg-group seg-boxed" id="mv-layout-group" role="group" aria-label="Grid layout">
+            <button class="seg-btn seg-neutral" type="button" data-layout="1x2" title="2 side by side">1×2</button>
+            <button class="seg-btn seg-neutral" type="button" data-layout="2x1" title="2 stacked">2×1</button>
+            <button class="seg-btn seg-neutral is-active" type="button" data-layout="2x2" title="4 equal tiles">2×2</button>
+            <button class="seg-btn seg-neutral" type="button" data-layout="1+3" title="1 spotlight + 3 side">1+3</button>
+            <button class="seg-btn seg-neutral" type="button" data-layout="3x2" title="6 tiles">3×2</button>
+          </div>
+        </div>
+        <div class="mv-bar-right">
+          <button id="mv-add-btn" class="btn btn-sm btn-primary" type="button">+ Add channel</button>
+          <select id="mv-preset" class="select select-sm" aria-label="Quick fill Multi-View">
+            <option value="">Quick fill…</option>
+            <option value="fill">Fill empty slots randomly</option>
+            <option value="news">Global News Desk (4 countries)</option>
+            <option value="world">Around the World (4 regions)</option>
+            <option value="pinned">Load pinned streams</option>
+            <option value="country">Load current country</option>
+          </select>
+          <select id="mv-quality" class="select select-sm" aria-label="Multi-View resolution policy" title="Resolution policy for all Multi-View tiles">
+            <option value="720">Tiles: ≤720p</option>
+            <option value="480">Tiles: ≤480p</option>
+            <option value="360">Tiles: ≤360p</option>
+            <option value="min">Tiles: Lowest</option>
+            <option value="auto">Tiles: Auto</option>
+            <option value="1080">Tiles: ≤1080p</option>
+            <option value="max">Tiles: Highest</option>
+          </select>
+          <button id="mv-mute-all" class="btn btn-sm" type="button" title="Mute all tiles">Mute all</button>
+          <button id="mv-clear" class="btn btn-sm" type="button" title="Remove all tiles">Clear</button>
+          <button id="mv-close" class="btn btn-sm" type="button" title="Return to atlas (Esc)">Done</button>
+        </div>
+      </header>
+      <div id="mv-grid" class="mv-grid" data-layout="2x2"></div>
+    </section>
+
+    <!-- Drag-and-drop overlay -->
     <div id="dropzone" class="dropzone" hidden aria-hidden="true">
       <div class="dropzone-card surface-strong">
         <p class="dropzone-title">Drop <code>.m3u</code> playlists or a <code>streams/</code> folder</p>
@@ -442,11 +629,15 @@
 
   <!-- Embedded offline payloads (gzip + base64) -->
   <script type="application/octet-stream+gz" id="atlas-topo-gz">__TOPO_GZ_B64__</script>
+  <script type="application/octet-stream+gz" id="atlas-topo110-gz">__TOPO110_GZ_B64__</script>
   <script type="application/octet-stream+gz" id="atlas-data-gz">__DATA_GZ_B64__</script>
   <script type="application/octet-stream+gz" id="atlas-hls-gz">__HLS_GZ_B64__</script>
 
   <!-- Vendored d3-array, d3-geo, topojson-client (ISC) -->
   <script>__D3_BUNDLE__</script>
+
+  <!-- WebGL 3D/2D globe engine (with fast Canvas 2D fallback) -->
+  <script>__GLOBE_JS__</script>
 
   <!-- Application logic -->
   <script>__APP_JS__</script>
