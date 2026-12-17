@@ -22,6 +22,8 @@
     "report:create": "tsx scripts/commands/report/create.ts",
     "lint": "npx eslint \"scripts/**/*.{ts,js}\" \"tests/**/*.{ts,js}\"",
     "test": "npx vitest run --no-file-parallelism",
+    "web:build": "node web/build.mjs",
+    "web:build:fetch": "node web/build.mjs --fetch-meta",
     "postinstall": "npm run api:load"
   },
   "author": "Arhey",
