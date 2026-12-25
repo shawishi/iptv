@@ -1339,15 +1339,17 @@ window.createGlobeEngine = function createGlobeEngine(opts) {
   }
 
   function updateTargetOffset() {
-    const isMobile = cam.width <= 768
+    const appEl = document.getElementById('app')
+    const attr = appEl ? appEl.getAttribute('data-mobile') : null
+    const isMobile = attr ? attr === 'true' : cam.width <= 768
     const dw = cam.width <= 1120 ? 376 : 428
     cam.targetOffsetX = !isMobile && cam.drawerOpen ? -(dw + 24) / 2 : 0
     cam.targetOffsetY = isMobile && cam.drawerOpen ? -Math.min(cam.height * 0.25, 200) : 0
   }
 
   function resize() {
-    cam.width = window.innerWidth
-    cam.height = window.innerHeight
+    cam.width = document.documentElement.clientWidth || window.innerWidth
+    cam.height = document.documentElement.clientHeight || window.innerHeight
     // Cap DPR slightly on WebGL at 2.0 (crisp on Retina, ~60-120fps even on 4K)
     cam.dpr = Math.min(window.devicePixelRatio || 1, 2)
     for (const c of [glCanvas, fbCanvas, overlayCanvas]) {

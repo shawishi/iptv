@@ -2387,14 +2387,50 @@ code {
 @media (max-width: 1120px) {
   .brand-stats { display: none; }
   .pill-label { display: none; }
+  .topbar-center { min-width: 80px; }
   .app { --drawer-w: 376px; }
   .player { width: 376px; }
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1000px) {
   .desktop-only { display: none; }
   .mobile-block { display: flex; }
   .discover-dock { display: none; }
+}
+
+/* Pure-CSS safety net so topbar never clips off-screen before JS runs or if Desktop layout is forced on a phone */
+@media (max-width: 680px) {
+  .topbar {
+    left: 10px;
+    right: 10px;
+    gap: 6px;
+  }
+  .brand {
+    width: var(--topbar-h);
+    padding: 0;
+    justify-content: center;
+  }
+  .brand-copy { display: none; }
+  .topbar-center {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+  }
+  #omni-kbd { display: none; }
+  .tool-pill {
+    padding: 3px;
+    gap: 1px;
+  }
+  .tool-pill .divider-v { display: none; }
+  .tool-pill .pill-btn {
+    padding: 0 7px;
+    min-width: 34px;
+    justify-content: center;
+  }
+  .tool-pill .icon-btn {
+    width: 34px;
+    height: 34px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3639,6 +3675,8 @@ code {
 
 @media (max-height: 500px) {
   .app[data-mobile="true"] { --mnav-h: 46px; --topbar-h: 40px; }
+  .app[data-mobile="true"] #filters-btn,
+  .app[data-mobile="true"] #settings-btn { width: 34px; height: 34px; }
   .app[data-mobile="true"] .mnav-lbl { display: none; }
   .app[data-mobile="true"] .mnav-btn { min-height: 38px; }
   .app[data-mobile="true"] .drawer {

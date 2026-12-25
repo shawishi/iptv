@@ -77,6 +77,7 @@
     mobileModeGroup: $('mobile-mode-group'),
     mobileProjGroup: $('mobile-proj-group'),
     themeGroup: $('theme-group'),
+    layoutGroup: $('layout-group'),
     filtersBtn: $('filters-btn'),
     filtersBadge: $('filters-badge'),
     filterPopover: $('filter-popover'),
@@ -365,6 +366,7 @@
     mvResPref: '720',
     autoSkip: true,
     shuffle: false,
+    layoutPref: 'auto', // 'auto' | 'mobile' | 'desktop'
     isMobile: false,
     drawerExpanded: false,
     reducedMotion: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -836,6 +838,7 @@
       if (!raw) return
       const p = JSON.parse(raw)
       if (p.theme === 'light' || p.theme === 'dark') state.theme = p.theme
+      if (p.layoutPref === 'auto' || p.layoutPref === 'mobile' || p.layoutPref === 'desktop') state.layoutPref = p.layoutPref
       if (p.proj === '2d' || p.proj === '3d') state.proj = p.proj
       if (p.mode === 'host' || p.mode === 'origin' || p.mode === 'both') state.mode = p.mode
       if (typeof p.terminator === 'boolean') state.terminator = p.terminator
@@ -859,6 +862,7 @@
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         theme: state.theme,
+        layoutPref: state.layoutPref,
         proj: state.proj,
         mode: state.mode,
         terminator: state.terminator,
@@ -2864,6 +2868,7 @@
       { id: 'saved', icon: '★', name: 'Open pinned & favorites', meta: `${state.pinned.length} pinned · ${state.favs.size} favorites`, kbd: '', run: () => openSaved() },
       { id: 'proj', icon: '◐', name: `Switch to ${state.proj === '3d' ? '2D Natural Earth Atlas' : '3D Orbital Globe'}`, meta: 'Toggle projection', kbd: 'G', run: () => setProj(state.proj === '3d' ? '2d' : '3d') },
       { id: 'theme', icon: '◑', name: `Switch to ${state.theme === 'dark' ? 'Daylight' : 'Night'} theme`, meta: 'Toggle color palette', kbd: 'T', run: () => setTheme(state.theme === 'dark' ? 'light' : 'dark') },
+      { id: 'layout', icon: '◫', name: `Switch layout to ${state.isMobile ? 'Desktop' : 'Mobile'}`, meta: `Current: ${state.layoutPref} (${state.isMobile ? 'Mobile' : 'Desktop'})`, kbd: '', run: () => setLayoutPref(state.isMobile ? 'desktop' : 'mobile') },
       { id: 'res-max', icon: '⬆', name: 'Pin resolution: Highest available', meta: 'Always select best HLS quality', kbd: '', run: () => setResPref('max') },
       { id: 'res-auto', icon: '⚙', name: 'Pin resolution: Auto (ABR)', meta: 'Let player adapt automatically', kbd: '', run: () => setResPref('auto') },
       { id: 'res-720', icon: '▣', name: 'Pin resolution: Up to 720p', meta: 'Cap adaptive quality at 720p', kbd: '', run: () => setResPref('720') },
@@ -3992,10 +3997,65 @@
   }
 
   // --- Controls ---
+  function getViewportSize() {
+    const vv = window.visualViewport
+    const cw = document.documentElement.clientWidth || 0
+    const ch = document.documentElement.clientHeight || 0
+    const iw = window.innerWidth || 0
+    const ih = window.innerHeight || 0
+    const vw = vv && vv.width > 0 ? Math.round(vv.width) : 0
+    const vh = vv && vv.height > 0 ? Math.round(vv.height) : 0
+    const ws = [cw, vw, iw].filter(x => x > 0)
+    const hs = [ch, vh, ih].filter(x => x > 0)
+    return {
+      w: ws.length ? Math.min(...ws) : 1280,
+      h: hs.length ? Math.min(...hs) : 800
+    }
+  }
+
   function detectMobile() {
-    const w = window.innerWidth
-    const coarse = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
-    return w <= 768 || (coarse && w <= 900)
+    if (state.layoutPref === 'mobile') return true
+    if (state.layoutPref === 'desktop') return false
+    const { w, h } = getViewportSize()
+    const shortEdge = Math.min(w, h)
+    const primaryCoarse = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+    const anyCoarse = primaryCoarse || Boolean(window.matchMedia && window.matchMedia('(any-pointer: coarse)').matches)
+    const uaMobile = Boolean(
+      (navigator.userAgentData && navigator.userAgentData.mobile) ||
+      /Android.*Mobile|iPhone|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '')
+    )
+    const screenShort = (window.screen && window.screen.width && window.screen.height)
+      ? Math.min(window.screen.width, window.screen.height)
+      : 9999
+    if (w <= 768) return true
+    if (uaMobile && w <= 1100) return true
+    if (primaryCoarse && (w <= 1024 || shortEdge <= 540)) return true
+    if (anyCoarse && screenShort <= 540) return true
+    return false
+  }
+
+  function syncLayoutButtons() {
+    if (!dom.layoutGroup) return
+    for (const btn of dom.layoutGroup.querySelectorAll('.seg-btn')) {
+      const on = btn.dataset.ui === state.layoutPref
+      btn.classList.toggle('is-active', on)
+      btn.setAttribute('aria-pressed', String(on))
+    }
+  }
+
+  function setLayoutPref(pref, quiet = false) {
+    if (pref !== 'auto' && pref !== 'mobile' && pref !== 'desktop') return
+    state.layoutPref = pref
+    syncLayoutButtons()
+    savePrefs()
+    syncMobileMode()
+    if (globe) globe.resize()
+    if (!quiet) {
+      const label = pref === 'auto'
+        ? `Layout: Auto (${state.isMobile ? 'Mobile' : 'Desktop'})`
+        : `Layout: ${pref === 'mobile' ? 'Mobile' : 'Desktop'}`
+      showToast(label)
+    }
   }
 
   function rowHeightFor(v) {
@@ -4030,6 +4090,7 @@
         dom.epgRuler.innerHTML = ''
         renderEpgGrid(true)
       }
+      if (globe) globe.resize()
     }
     updateResponsiveCopy()
     syncMobileNavState()
@@ -4137,7 +4198,7 @@
   }
 
   function updateResponsiveCopy() {
-    const w = window.innerWidth
+    const { w } = getViewportSize()
     dom.omniTriggerText.textContent = state.isMobile
       ? 'Search channels, shows…'
       : w < 1080 ? 'Search countries, channels…' : 'Search countries, channels, commands…'
@@ -4152,14 +4213,24 @@
 
   // --- Event Binding ---
   function bindEvents() {
+    let lastVpKey = ''
     const onResize = () => {
+      const vp = getViewportSize()
+      const key = `${vp.w}x${vp.h}:${state.layoutPref}`
       syncMobileMode()
+      if (key === lastVpKey) return
+      lastVpKey = key
       if (globe) globe.resize()
       if (state.drawerView) renderVisibleRows(true)
       if (state.epgOpen && state.epgTab === 'grid') renderVisibleEpgRows(true)
     }
     window.addEventListener('resize', onResize)
+    window.addEventListener('load', onResize)
     window.addEventListener('orientationchange', () => setTimeout(onResize, 120))
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize)
+    if (typeof ResizeObserver === 'function') {
+      try { new ResizeObserver(onResize).observe(document.documentElement) } catch { /* ignore */ }
+    }
 
     document.addEventListener('visibilitychange', syncGlobePaused)
 
@@ -4179,6 +4250,7 @@
       g.addEventListener('click', e => { const b = e.target.closest('[data-proj]'); if (b) setProj(b.dataset.proj) })
     }
     dom.themeGroup.addEventListener('click', e => { const b = e.target.closest('[data-theme]'); if (b) setTheme(b.dataset.theme) })
+    dom.layoutGroup.addEventListener('click', e => { const b = e.target.closest('[data-ui]'); if (b) setLayoutPref(b.dataset.ui) })
 
     dom.filtersBtn.addEventListener('click', () => togglePopover(dom.filterPopover, dom.filtersBtn))
     dom.filterClose.addEventListener('click', () => closePopovers())
@@ -5098,7 +5170,9 @@
     for (const g of [dom.modeGroup, dom.mobileModeGroup]) {
       for (const b of g.querySelectorAll('.seg-btn')) b.classList.toggle('is-active', b.dataset.mode === state.mode)
     }
+    syncLayoutButtons()
     syncMobileMode()
+    requestAnimationFrame(() => syncMobileMode())
     bindEvents()
 
     try {
