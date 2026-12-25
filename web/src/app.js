@@ -1,4 +1,4 @@
-/* global createGlobeEngine, createEpgEngine */
+/* global createGlobeEngine, createEpgEngine, createCastEngine */
 (() => {
   'use strict'
 
@@ -164,6 +164,7 @@
     pPin: $('p-pin'),
     pFav: $('p-fav'),
     pAddMv: $('p-add-mv'),
+    pCast: $('p-cast'),
     pPip: $('p-pip'),
     pTheater: $('p-theater'),
     pMin: $('p-min'),
@@ -176,6 +177,17 @@
     autoskipBar: $('autoskip-bar'),
     autoskipText: $('autoskip-text'),
     autoskipStay: $('autoskip-stay'),
+    castStage: $('cast-stage'),
+    castStageDev: $('cast-stage-dev'),
+    castStageSub: $('cast-stage-sub'),
+    castStageCtrls: $('cast-stage-ctrls'),
+    csPlay: $('cs-play'),
+    csMute: $('cs-mute'),
+    csVol: $('cs-vol'),
+    csRetryTs: $('cs-retry-ts'),
+    csNextFeed: $('cs-next-feed'),
+    csOptions: $('cs-options'),
+    csStop: $('cs-stop'),
     playerMirrors: $('player-mirrors'),
     mPrevBtn: $('m-prev-btn'),
     mPickerBtn: $('m-picker-btn'),
@@ -296,6 +308,26 @@
     progRemind: $('prog-remind'),
     progPin: $('prog-pin'),
     progMv: $('prog-mv'),
+    castModal: $('cast-modal'),
+    castClose: $('cast-close'),
+    castStreamPill: $('cast-stream-pill'),
+    castGcastStatus: $('cast-gcast-status'),
+    castGcastDesc: $('cast-gcast-desc'),
+    castGcastBtn: $('cast-gcast-btn'),
+    castGcastResend: $('cast-gcast-resend'),
+    castGcastStop: $('cast-gcast-stop'),
+    castHlsRow: $('cast-hls-row'),
+    castHlsMode: $('cast-hls-mode'),
+    castOriginHint: $('cast-origin-hint'),
+    castCopyServe: $('cast-copy-serve'),
+    castAirplaySec: $('cast-airplay-sec'),
+    castAirplayStatus: $('cast-airplay-status'),
+    castAirplayBtn: $('cast-airplay-btn'),
+    castRemoteBtn: $('cast-remote-btn'),
+    castAndroidIntent: $('cast-android-intent'),
+    castShareBtn: $('cast-share-btn'),
+    castCopyUrl: $('cast-copy-url'),
+    castDlM3u: $('cast-dl-m3u'),
     remToast: $('rem-toast'),
     remTitle: $('rem-title'),
     remSub: $('rem-sub'),
@@ -445,6 +477,7 @@
 
   let globe = null
   let epg = null
+  let cast = null
   let hydrating = false
 
   // --- Utilities ---
@@ -2017,6 +2050,13 @@
     renderVisibleRows(true)
     if (globe) globe.setPlaying(s)
 
+    if (cast && cast.getState().connected) {
+      if (!dom.castModal.hidden) renderCastModal()
+      sendStreamToCast(s)
+      return
+    }
+    if (!dom.castModal.hidden) renderCastModal()
+
     const slug = safeSlug(s.title)
     const extButtons = (includeRetry = false) => {
       const btns = []
@@ -2046,11 +2086,16 @@
       return
     }
     if (s.isMpd) {
-      onFail('DASH', 'MPEG-DASH stream', 'This feed uses .mpd (MPEG-DASH), best opened in VLC, mpv, or Kodi.', false)
+      markHealth(s.url, 'fail')
+      state.consecutiveFails++
+      setPlayerStatus('DASH', 'is-err')
+      const dashBtns = [{ label: 'Cast to TV', primary: true, onClick: handleCastButtonClick }, ...extButtons(false)]
+      showPlayerState('MPEG-DASH stream', 'This feed uses .mpd (MPEG-DASH). Cast it directly to a Google Cast TV, or open in VLC / mpv / Kodi.', dashBtns)
+      scheduleAutoSkip(s)
       return
     }
     if (window.location.protocol === 'https:' && s.proto === 'http') {
-      onFail('HTTP', 'Blocked by mixed content', 'This stream uses plain HTTP while the page is HTTPS. Open web/index.html directly from disk (file://) or play in VLC/mpv.', false)
+      onFail('HTTP', 'Blocked by mixed content', 'This stream uses plain HTTP while the page is HTTPS. Cast to TV, open web/index.html from disk (file://), or play in VLC/mpv.', false)
       return
     }
     if (s.hasHeaders && !forceAttempt) {
@@ -2070,7 +2115,7 @@
     setPlayerStatus('CONNECTING', 'is-loading')
     showPlayerState('Tuning stream…', s.geo ? 'Tagged as geo-blocked outside its broadcast region.' : 'Loading live manifest…', [])
 
-    if (s.isMp4) {
+    if (s.isMp4 || (cast && cast.getState().airPlayActive && dom.video.canPlayType('application/vnd.apple.mpegurl'))) {
       dom.video.src = s.url
       dom.video.play().catch(() => {})
       return
@@ -2162,6 +2207,8 @@
     state.playToken++
     destroyPlayerEngine()
     state.playing = null
+    dom.castStage.hidden = true
+    if (cast && cast.getState().connected) cast.endSession(true)
     dom.app.removeAttribute('data-player')
     dom.player.hidden = true
     dom.player.classList.remove('is-theater', 'is-minimized')
@@ -2173,6 +2220,238 @@
     syncPinnedUI()
     renderVisibleRows(true)
     if (globe) globe.setPlaying(null)
+    if (!dom.castModal.hidden) renderCastModal()
+  }
+
+  // --- Cast to TV (Google Cast / Apple AirPlay 2 / External Cast) ---
+  function castSubtitleFor(s) {
+    if (!s) return ''
+    const h = countryInfo(s.host)
+    const nn = epg ? epg.getNowNext(s) : null
+    return [nn?.now ? nn.now[2] : '', h.name, s.provRaw ? s.provLabel : (s.catNames[0] || '')].filter(Boolean).join(' · ')
+  }
+
+  async function sendStreamToCast(s, overrideHlsMode) {
+    if (!cast || !s) return
+    destroyPlayerEngine()
+    dom.playerState.hidden = true
+    setPlayerStatus('CASTING', 'is-loading')
+    syncCastUI()
+    const r = await cast.loadStream(s, { subtitle: castSubtitleFor(s) }, overrideHlsMode)
+    if (r.superseded) return
+    if (r.ok) {
+      markHealth(s.url, 'ok')
+      state.consecutiveFails = 0
+      if (r.retriedMode === 'ts') showToast(`Casting ${s.title} (MPEG-TS)`)
+    } else if (r.error) {
+      markHealth(s.url, 'fail')
+      setPlayerStatus('TV ERROR', 'is-err')
+    }
+    syncCastUI()
+  }
+
+  function syncCastUI(cs) {
+    cs = cs || (cast ? cast.getState() : null)
+    if (!cs) return
+    const active = Boolean(cs.connected || cs.airPlayActive)
+    dom.pCast.setAttribute('aria-pressed', String(active))
+    dom.pCast.classList.toggle('is-casting', active)
+    dom.pCast.title = cs.connected
+      ? `Casting to ${cs.deviceName || 'TV'} (C)`
+      : cs.airPlayActive ? 'AirPlay active (C)' : 'Cast to TV (C)'
+
+    if (cs.connected && state.playing) {
+      dom.playerState.hidden = true
+      dom.castStage.hidden = false
+      dom.castStageDev.textContent = cs.deviceName ? `Casting to ${cs.deviceName}` : 'Casting to TV'
+      if (cs.lastError) {
+        dom.castStageSub.textContent = cs.lastError
+        dom.castStageSub.classList.add('is-err')
+        setPlayerStatus('TV ERROR', 'is-err')
+      } else {
+        dom.castStageSub.classList.remove('is-err')
+        if (cs.isLoadingMedia || cs.playerState === 'BUFFERING') {
+          dom.castStageSub.textContent = 'Loading stream on TV…'
+          setPlayerStatus('CASTING', 'is-loading')
+        } else if (cs.isPaused || cs.playerState === 'PAUSED') {
+          dom.castStageSub.textContent = castSubtitleFor(state.playing) || 'Paused on TV'
+          setPlayerStatus('TV PAUSED', '')
+        } else if (state.playing.hasHeaders) {
+          dom.castStageSub.textContent = 'Sent to TV · Note: custom HTTP headers cannot be forwarded by Cast receivers.'
+          setPlayerStatus('CASTING', 'is-live')
+        } else {
+          dom.castStageSub.textContent = castSubtitleFor(state.playing) || 'Live on TV — pick any channel to switch immediately.'
+          setPlayerStatus('CASTING', 'is-live')
+        }
+      }
+      dom.castStageCtrls.hidden = !cs.isMediaLoaded
+      dom.csPlay.textContent = cs.isPaused ? 'Resume' : 'Pause'
+      dom.csMute.textContent = cs.isMuted ? 'Unmute' : 'Mute'
+      if (document.activeElement !== dom.csVol) {
+        dom.csVol.value = String(Math.round((cs.volumeLevel ?? 1) * 100))
+      }
+      dom.csRetryTs.hidden = !(cs.lastError && !state.playing.isMpd && !state.playing.isMp4 && cs.hlsMode !== 'ts')
+      dom.csNextFeed.hidden = !(cs.lastError && state.activeMirrors.length > 1)
+    } else {
+      dom.castStage.hidden = true
+      if (cs.airPlayActive && state.playing) setPlayerStatus('AIRPLAY', 'is-live')
+    }
+
+    if (!dom.castModal.hidden) renderCastModal(cs)
+  }
+
+  function onCastSessionStart(cs) {
+    showToast(`Connected to ${cs.deviceName || 'Cast TV'}`)
+    closeCastModal()
+    if (state.playing) sendStreamToCast(state.playing)
+  }
+
+  function onCastSessionEnd() {
+    dom.castStage.hidden = true
+    if (state.playing) {
+      showToast('Stopped casting — resumed on device')
+      playStream(state.playing, null, false, true)
+    } else {
+      showToast('Disconnected from TV')
+    }
+  }
+
+  function openCastModal() {
+    closePopovers()
+    dom.keysModal.hidden = true
+    dom.progModal.hidden = true
+    dom.omniModal.hidden = true
+    if (cast) {
+      const cs = cast.getState()
+      if ((cs.sdkState === 'idle' || cs.sdkState === 'unavailable') && cs.isSecureOrigin && !cs.isIos && navigator.onLine) {
+        cast.ensureSdk(false)
+      }
+    }
+    renderCastModal()
+    dom.castModal.hidden = false
+  }
+
+  function closeCastModal() {
+    dom.castModal.hidden = true
+  }
+
+  function renderCastModal(cs) {
+    cs = cs || (cast ? cast.getState() : null)
+    if (!cs) return
+
+    const s = state.playing
+    if (s) {
+      const h = countryInfo(s.host)
+      const fmt = s.isMpd ? 'DASH' : s.isMp4 ? 'MP4' : s.proto === 'other' ? (s.um.scheme || 'EXT') : 'HLS'
+      const res = s.res >= 2160 ? '4K' : s.res ? `${s.res}p` : ''
+      dom.castStreamPill.hidden = false
+      dom.castStreamPill.innerHTML =
+        `<span>${h.flag || '📺'}</span>` +
+        `<span class="cast-stream-pill-name">${esc(s.title)}</span>` +
+        `<span class="tag">${esc(fmt)}</span>` +
+        (res ? `<span class="tag${s.res >= 1080 ? ' tag-hd' : ''}">${res}</span>` : '') +
+        (s.hasHeaders ? '<span class="tag tag-warn" title="Cast receivers cannot attach custom HTTP headers">Headers</span>' : '')
+    } else {
+      dom.castStreamPill.hidden = true
+    }
+
+    dom.castHlsMode.value = cs.hlsMode
+    dom.castOriginHint.hidden = cs.isSecureOrigin
+    dom.castGcastResend.hidden = !(cs.connected && s)
+    dom.castGcastStop.hidden = !cs.connected
+
+    const setBadge = (el, text, cls) => {
+      el.textContent = text
+      el.className = 'status-tag' + (cls ? ' ' + cls : '')
+    }
+
+    if (cs.connected) {
+      setBadge(dom.castGcastStatus, 'CONNECTED', 'is-live')
+      dom.castGcastDesc.textContent = `Connected to ${cs.deviceName || 'Cast TV'}. Clicking any channel in Meridian will switch directly on your TV.`
+      dom.castGcastBtn.textContent = 'Switch TV'
+      dom.castGcastBtn.disabled = false
+    } else if (cs.sdkState === 'unsupported_origin') {
+      setBadge(dom.castGcastStatus, 'HTTPS NEEDED', 'is-err')
+      dom.castGcastDesc.textContent = 'Google Cast requires an HTTPS or localhost URL — Chrome disables the Cast SDK on file:// pages.'
+      dom.castGcastBtn.textContent = 'Connect & cast'
+      dom.castGcastBtn.disabled = true
+    } else if (cs.sdkState === 'unsupported_ios') {
+      setBadge(dom.castGcastStatus, 'IOS BROWSER', '')
+      dom.castGcastDesc.textContent = 'Google Cast Web Sender is not supported on iOS browsers. Use Apple AirPlay 2 in Safari below (works on 2018–2026 Samsung Tizen TVs).'
+      dom.castGcastBtn.textContent = 'Connect & cast'
+      dom.castGcastBtn.disabled = true
+    } else if (cs.sdkState === 'offline') {
+      setBadge(dom.castGcastStatus, 'OFFLINE', 'is-err')
+      dom.castGcastDesc.textContent = 'Connect to Wi-Fi / internet to discover Google Cast devices on your local network.'
+      dom.castGcastBtn.textContent = 'Retry'
+      dom.castGcastBtn.disabled = false
+    } else if (cs.sdkState === 'loading') {
+      setBadge(dom.castGcastStatus, 'LOADING', 'is-loading')
+      dom.castGcastDesc.textContent = 'Loading Google Cast Web Sender SDK…'
+      dom.castGcastBtn.textContent = 'Loading…'
+      dom.castGcastBtn.disabled = true
+    } else if (cs.sdkState === 'ready') {
+      if (cs.castState === 'NO_DEVICES_AVAILABLE') {
+        setBadge(dom.castGcastStatus, 'NO TV FOUND', '')
+        dom.castGcastDesc.textContent = 'Google Cast is ready, but no Cast TVs were discovered yet. Ensure your TV and browser are on the same Wi-Fi and Chrome has local network access.'
+        dom.castGcastBtn.textContent = 'Search for TV…'
+        dom.castGcastBtn.disabled = false
+      } else {
+        setBadge(dom.castGcastStatus, 'READY', 'is-live')
+        dom.castGcastDesc.textContent = 'Google Cast devices detected on your Wi-Fi. Pick your Samsung Tizen TV or Chromecast to start casting.'
+        dom.castGcastBtn.textContent = s ? 'Connect & cast' : 'Connect TV'
+        dom.castGcastBtn.disabled = false
+      }
+    } else {
+      setBadge(dom.castGcastStatus, 'CHROME ONLY', '')
+      dom.castGcastDesc.textContent = 'Google Cast Web Sender requires Google Chrome or Chromium on desktop or Android (or the Cast SDK was blocked). Use AirPlay 2, an Android cast app, or .m3u below.'
+      dom.castGcastBtn.textContent = 'Retry Cast SDK'
+      dom.castGcastBtn.disabled = false
+    }
+    if (cs.lastError && !cs.connected) {
+      dom.castGcastDesc.textContent += ` (${cs.lastError})`
+    }
+
+    dom.castAirplaySec.hidden = !(cs.hasAirPlayApi || cs.isIos)
+    if (!dom.castAirplaySec.hidden) {
+      setBadge(dom.castAirplayStatus, cs.airPlayActive ? 'ACTIVE' : cs.airPlayAvailable ? 'READY' : 'SAFARI', cs.airPlayActive ? 'is-live' : '')
+      dom.castAirplayBtn.disabled = !cs.hasAirPlayApi || !s
+      dom.castAirplayBtn.textContent = !s ? 'Play a channel first' : cs.airPlayActive ? 'Change AirPlay TV' : 'Open AirPlay picker'
+    }
+
+    dom.castRemoteBtn.hidden = !(cs.remotePlaybackSupported && s)
+    dom.castAndroidIntent.hidden = !(cs.isAndroid && s && s.proto !== 'other')
+    if (!dom.castAndroidIntent.hidden) dom.castAndroidIntent.href = cast.buildAndroidIntentUrl(s)
+    dom.castShareBtn.hidden = !(cs.canShare && s)
+    dom.castCopyUrl.disabled = !s
+    dom.castDlM3u.disabled = !s
+  }
+
+  async function handleCastButtonClick() {
+    if (!cast) { openCastModal(); return }
+    const cs = cast.getState()
+    if (cs.connected) { openCastModal(); return }
+    if (cs.sdkState === 'ready' && cs.castState !== 'NO_DEVICES_AVAILABLE') {
+      const r = await cast.requestSession()
+      if (!r.ok && !r.cancelled) openCastModal()
+      return
+    }
+    openCastModal()
+  }
+
+  function handleAirPlayClick() {
+    if (!state.playing) { showToast('Play a channel first'); return }
+    if (state.hls && dom.video.canPlayType('application/vnd.apple.mpegurl')) {
+      try { state.hls.destroy() } catch { /* ignore */ }
+      state.hls = null
+      dom.video.src = state.playing.url
+      dom.video.play().catch(() => {})
+    }
+    if (cast && cast.showAirPlayPicker()) {
+      closeCastModal()
+    } else {
+      showToast('AirPlay picker requires Safari on iPhone, iPad, or Mac')
+    }
   }
 
   // --- Discovery: Fly Random, Surprise Channel & Shuffle ---
@@ -2576,6 +2855,7 @@
       { id: 'shuffle', icon: '⇄', name: state.shuffle ? 'Turn shuffle off' : 'Start shuffled surfing', meta: 'Shuffle matching streams with auto-skip', kbd: 'H', run: () => setShuffle(!state.shuffle, null, true) },
       { id: 'epg', icon: '▤', name: state.epgOpen ? 'Close TV Guide / EPG' : 'Open TV Guide / EPG', meta: epgSt && epgSt.channels > 0 ? `${fmtNum(epgSt.channels)} channels · ${fmtNum(epgSt.programs)} shows loaded` : 'Browse schedules or load iptv-org/epg guides', kbd: 'E', run: () => (state.epgOpen ? closeEpg() : openEpg()) },
       { id: 'mv', icon: '⊞', name: state.mvOpen ? 'Close Multi-View studio' : 'Open Multi-View studio', meta: 'Watch up to 6 live streams side by side', kbd: 'M', run: () => (state.mvOpen ? closeMultiView() : openMultiView()) },
+      { id: 'cast', icon: '⌁', name: cast?.getState().connected ? `Cast controls (${cast.getState().deviceName || 'TV'})` : 'Cast to TV (Google Cast / AirPlay)', meta: 'Stream to Samsung Tizen TV, Chromecast, or AirPlay 2', kbd: 'C', run: handleCastButtonClick },
       { id: 'epg-src', icon: '▤', name: 'Manage EPG sources', meta: 'Instant i.mjh.nz packs, XMLTV import & iptv-org/epg', kbd: '', run: () => openEpg('sources') },
       { id: 'epg-xml', icon: '↓', name: 'Export channels.xml for iptv-org/epg', meta: state.selectedCode ? `Mapped channels for ${countryInfo(state.selectedCode).name}` : 'All mapped channels across 160 sites', kbd: '', run: () => { state.epgFocusCode = state.selectedCode; state.epgBuilderScope = state.selectedCode ? 'country' : 'all'; downloadChannelsXml() } },
       { id: 'mv-news', icon: '⊞', name: 'Multi-View: Global News Desk', meta: '4 live news channels from 4 countries', kbd: '', run: () => applyMvPreset('news') },
@@ -2595,7 +2875,7 @@
     if (state.selectedCode && epg) {
       const info = countryInfo(state.selectedCode)
       const packs = epg.getInstantPacksForCountry(state.selectedCode, true)
-      cmds.splice(5, 0, {
+      cmds.splice(6, 0, {
         id: 'epg-load-cc',
         icon: '▤',
         name: `Load guide for ${info.name}`,
@@ -2611,6 +2891,7 @@
     closePopovers()
     dom.keysModal.hidden = true
     dom.progModal.hidden = true
+    dom.castModal.hidden = true
     state.omniMode = mode
     state.omniExpandLimit = 32
     dom.omniModeTag.hidden = mode !== 'mv'
@@ -4146,6 +4427,18 @@
     dom.pPin.addEventListener('click', () => togglePin(state.playing))
     dom.pFav.addEventListener('click', () => toggleFavorite(state.playing))
     dom.pAddMv.addEventListener('click', () => state.playing && addToMultiView(state.playing, true))
+    dom.pCast.addEventListener('click', handleCastButtonClick)
+    dom.csPlay.addEventListener('click', () => cast && cast.togglePlayPause())
+    dom.csMute.addEventListener('click', () => cast && cast.toggleMute())
+    dom.csVol.addEventListener('input', () => cast && cast.setVolume(Number(dom.csVol.value) / 100))
+    dom.csRetryTs.addEventListener('click', () => {
+      if (!cast || !state.playing) return
+      cast.setHlsMode('ts')
+      sendStreamToCast(state.playing, 'ts')
+    })
+    dom.csNextFeed.addEventListener('click', () => stepMirror(1))
+    dom.csOptions.addEventListener('click', openCastModal)
+    dom.csStop.addEventListener('click', () => cast && cast.endSession(true))
     if (document.pictureInPictureEnabled && dom.video.requestPictureInPicture) {
       dom.pPip.hidden = false
       dom.pPip.addEventListener('click', () => {
@@ -4647,6 +4940,48 @@
       if (ap) { closeEpg(); addToMultiView(ap.s, true) }
     })
 
+    // Cast to TV modal
+    dom.castClose.addEventListener('click', closeCastModal)
+    dom.castModal.addEventListener('click', e => { if (e.target === dom.castModal) closeCastModal() })
+    dom.castGcastBtn.addEventListener('click', async () => {
+      if (!cast) return
+      const r = await cast.requestSession()
+      if (!r.ok && !r.cancelled && r.error) showToast(r.error)
+      renderCastModal()
+    })
+    dom.castGcastResend.addEventListener('click', () => {
+      if (!cast || !state.playing) return
+      closeCastModal()
+      sendStreamToCast(state.playing)
+    })
+    dom.castGcastStop.addEventListener('click', () => {
+      if (!cast) return
+      cast.endSession(true)
+      renderCastModal()
+    })
+    dom.castHlsMode.addEventListener('change', () => {
+      if (!cast) return
+      cast.setHlsMode(dom.castHlsMode.value)
+      if (cast.getState().connected && state.playing) {
+        sendStreamToCast(state.playing, dom.castHlsMode.value)
+        showToast(`Switched TV HLS format to ${dom.castHlsMode.value.toUpperCase()}`)
+      }
+    })
+    dom.castCopyServe.addEventListener('click', () => copyText('npx serve web', 'Copied "npx serve web"'))
+    dom.castAirplayBtn.addEventListener('click', handleAirPlayClick)
+    dom.castRemoteBtn.addEventListener('click', async () => {
+      if (!cast) return
+      const r = await cast.promptRemotePlayback()
+      if (!r.ok && !r.cancelled && r.error) showToast(r.error)
+    })
+    dom.castShareBtn.addEventListener('click', async () => {
+      if (!cast || !state.playing) return
+      const r = await cast.shareStream(state.playing)
+      if (!r.ok && !r.cancelled && r.error) showToast(r.error)
+    })
+    dom.castCopyUrl.addEventListener('click', () => state.playing && copyText(state.playing.url, 'Copied stream URL'))
+    dom.castDlM3u.addEventListener('click', () => state.playing && exportM3u([state.playing], `${safeSlug(state.playing.title)}.m3u`))
+
     // Reminder toast banner
     dom.remTune.addEventListener('click', () => {
       const r = state.activeReminder
@@ -4683,6 +5018,7 @@
       const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
       if (e.key === 'Escape') {
         if (!dom.omniModal.hidden) { closeOmnisearch(); return }
+        if (!dom.castModal.hidden) { closeCastModal(); return }
         if (!dom.progModal.hidden) { closeProgModal(); return }
         if (!dom.keysModal.hidden) { dom.keysModal.hidden = true; return }
         if ([dom.filterPopover, dom.settingsPopover, dom.mirrorPopover].some(p => !p.hidden)) { closePopovers(); return }
@@ -4698,6 +5034,7 @@
       else if (e.key === '?') { e.preventDefault(); dom.keysModal.hidden = !dom.keysModal.hidden }
       else if (k === 'e') { state.epgOpen ? closeEpg() : openEpg() }
       else if (k === 'm') { state.mvOpen ? closeMultiView() : openMultiView() }
+      else if (k === 'c') handleCastButtonClick()
       else if (state.mvOpen && e.key >= '1' && e.key <= '6') {
         const idx = Number(e.key) - 1
         if (idx < state.mvUrls.length) setMvAudio(idx)
@@ -4720,10 +5057,13 @@
       else if (k === 'f' && state.playing) toggleFavorite(state.playing)
       else if (k === 'b' && state.playing) addToMultiView(state.playing, false)
       else if (k === 'z' && state.playing) { dom.player.classList.remove('is-minimized'); dom.player.classList.toggle('is-theater') }
-      else if (k === 'v' && state.playing) { dom.video.muted = !dom.video.muted; showToast(dom.video.muted ? 'Muted' : 'Unmuted') }
-      else if (e.key === ' ' && state.playing && !state.mvOpen && !state.epgOpen) {
+      else if (k === 'v' && state.playing) {
+        if (cast && cast.getState().connected) { cast.toggleMute(); showToast(cast.getState().isMuted ? 'TV unmuted' : 'TV muted') }
+        else { dom.video.muted = !dom.video.muted; showToast(dom.video.muted ? 'Muted' : 'Unmuted') }
+      } else if (e.key === ' ' && state.playing && !state.mvOpen && !state.epgOpen) {
         e.preventDefault()
-        if (dom.video.paused) dom.video.play().catch(() => {})
+        if (cast && cast.getState().connected) cast.togglePlayPause()
+        else if (dom.video.paused) dom.video.play().catch(() => {})
         else dom.video.pause()
       }
     })
@@ -4787,6 +5127,14 @@
       if (typeof createEpgEngine === 'function') {
         epg = createEpgEngine({ onChange: onEpgChange, onReminder: showReminderBanner })
       }
+      if (typeof createCastEngine === 'function') {
+        cast = createCastEngine({
+          videoEl: dom.video,
+          onChange: syncCastUI,
+          onSessionStart: onCastSessionStart,
+          onSessionEnd: onCastSessionEnd
+        })
+      }
 
       globe = createGlobeEngine({
         glCanvas: $('map-gl'),
@@ -4813,6 +5161,7 @@
       dom.rendererMeta.textContent = `Renderer: ${globe.getRendererLabel()}`
       hydrateStreams(payload, true, true)
       if (epg) await epg.init(epgMap, embeddedEpgText || '')
+      if (cast) cast.init()
       updateBundledMetaLabel()
       updateClocks()
       setInterval(updateClocks, 30000)

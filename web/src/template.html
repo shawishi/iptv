@@ -377,6 +377,9 @@
               <button id="p-add-mv" class="icon-btn icon-btn-xs" type="button" title="Send to Multi-View (B)" aria-label="Add to Multi-View">
                 <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="7.5" height="6.5" rx="1.2"/><rect x="13.5" y="4" width="7.5" height="6.5" rx="1.2"/><rect x="3" y="13.5" width="7.5" height="6.5" rx="1.2"/><path d="M17.25 14v5.5M14.5 16.75H20" stroke-linecap="round"/></svg>
               </button>
+              <button id="p-cast" class="icon-btn icon-btn-xs" type="button" title="Cast to TV (C)" aria-label="Cast to TV" aria-pressed="false">
+                <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 16.1A5 5 0 0 1 5.9 20M2 12.05A9 9 0 0 1 9.95 20M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="2.5" cy="19.5" r="0.9" fill="currentColor" stroke="none"/></svg>
+              </button>
               <button id="p-pip" class="icon-btn icon-btn-xs" type="button" title="Picture-in-Picture" aria-label="Picture in Picture" hidden>
                 <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="5" rx="1" fill="currentColor" stroke="none"/></svg>
               </button>
@@ -393,7 +396,7 @@
           </div>
 
           <div class="player-viewport">
-            <video id="video" class="video" playsinline controls></video>
+            <video id="video" class="video" playsinline controls x-webkit-airplay="allow"></video>
             <div id="player-state" class="player-state" hidden>
               <p id="player-state-title" class="player-state-title"></p>
               <p id="player-state-msg" class="player-state-msg"></p>
@@ -402,6 +405,27 @@
             <div id="autoskip-bar" class="autoskip-bar" hidden>
               <span id="autoskip-text">Skipping to next shuffled stream…</span>
               <button id="autoskip-stay" class="text-btn" type="button">Stay</button>
+            </div>
+            <div id="cast-stage" class="cast-stage" hidden>
+              <div class="cast-stage-badge">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M2 16.1A5 5 0 0 1 5.9 20M2 12.05A9 9 0 0 1 9.95 20M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="2.5" cy="19.5" r="1" fill="currentColor" stroke="none"/></svg>
+                <span id="cast-stage-dev">Casting to TV</span>
+              </div>
+              <p id="cast-stage-sub" class="cast-stage-sub"></p>
+              <div id="cast-stage-ctrls" class="cast-stage-ctrls">
+                <button id="cs-play" class="btn btn-xs" type="button">Pause</button>
+                <button id="cs-mute" class="btn btn-xs" type="button">Mute</button>
+                <label class="cast-vol-wrap" aria-label="TV volume">
+                  <span class="mono-xs">Vol</span>
+                  <input id="cs-vol" class="cast-vol" type="range" min="0" max="100" step="2" value="100" />
+                </label>
+              </div>
+              <div class="cast-stage-acts">
+                <button id="cs-retry-ts" class="btn btn-xs btn-primary" type="button" hidden>Retry as MPEG-TS</button>
+                <button id="cs-next-feed" class="btn btn-xs" type="button" hidden>Next feed</button>
+                <button id="cs-options" class="btn btn-xs" type="button">Cast options</button>
+                <button id="cs-stop" class="btn btn-xs" type="button">Stop casting</button>
+              </div>
             </div>
           </div>
 
@@ -648,6 +672,7 @@
             <div><dt><kbd>,</kbd> <kbd>.</kbd></dt><dd>Previous / next mirror feed</dd></div>
             <div><dt><kbd>P</kbd> / <kbd>F</kbd></dt><dd>Pin / favorite stream</dd></div>
             <div><dt><kbd>B</kbd> / <kbd>Z</kbd></dt><dd>Add to Multi-View / theater</dd></div>
+            <div><dt><kbd>C</kbd></dt><dd>Cast to TV (Google Cast / AirPlay)</dd></div>
             <div><dt><kbd>G</kbd> <kbd>T</kbd> <kbd>N</kbd> <kbd>R</kbd></dt><dd>3D/2D · theme · shadow · spin</dd></div>
           </dl>
         </div>
@@ -858,6 +883,76 @@
       </div>
     </div>
 
+    <!-- Cast to TV Modal (Google Cast, AirPlay 2, External Cast Apps) -->
+    <div id="cast-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Cast to TV" hidden>
+      <div class="cast-card surface-strong">
+        <div class="popover-head">
+          <div class="cast-head-title">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M2 16.1A5 5 0 0 1 5.9 20M2 12.05A9 9 0 0 1 9.95 20M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="2.5" cy="19.5" r="1" fill="currentColor" stroke="none"/></svg>
+            <h2 class="popover-title">Cast to TV</h2>
+          </div>
+          <button id="cast-close" class="icon-btn icon-btn-xs" type="button" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6 6 18M6 6l12 12" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+
+        <div id="cast-stream-pill" class="cast-stream-pill" hidden></div>
+
+        <section class="cast-sec">
+          <div class="cast-sec-head">
+            <h3 class="cast-sec-title">Google Cast</h3>
+            <span id="cast-gcast-status" class="status-tag">READY</span>
+          </div>
+          <p id="cast-gcast-desc" class="cast-desc">Stream HLS, DASH, or MP4 live feeds straight to a Google Cast TV (including 2023–2026+ Samsung Tizen TVs &amp; Chromecast) on the same Wi-Fi.</p>
+          <div class="cast-acts">
+            <button id="cast-gcast-btn" class="btn btn-sm btn-primary" type="button">Connect &amp; cast</button>
+            <button id="cast-gcast-resend" class="btn btn-sm" type="button" hidden>Send stream</button>
+            <button id="cast-gcast-stop" class="btn btn-sm" type="button" hidden>Stop casting</button>
+          </div>
+          <div id="cast-hls-row" class="cast-hls-row">
+            <label for="cast-hls-mode">TV HLS format</label>
+            <select id="cast-hls-mode" class="select select-xs" aria-label="TV HLS format">
+              <option value="auto">Auto (TS retry)</option>
+              <option value="ts">MPEG-TS (.ts)</option>
+              <option value="fmp4">fMP4 (.m4s)</option>
+            </select>
+          </div>
+          <div id="cast-origin-hint" class="cast-hint" hidden>
+            <div><strong>Opened from a local file:</strong> Chrome only enables Google Cast on <code>https://</code> or <code>localhost</code> pages. Serve this file over HTTPS (e.g. GitHub Pages) or locally on your computer:</div>
+            <div class="cast-hint-row">
+              <code>npx serve web</code>
+              <button id="cast-copy-serve" class="chip-btn" type="button">Copy command</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="cast-airplay-sec" class="cast-sec" hidden>
+          <div class="cast-sec-head">
+            <h3 class="cast-sec-title">Apple AirPlay 2</h3>
+            <span id="cast-airplay-status" class="status-tag">SAFARI</span>
+          </div>
+          <p class="cast-desc">Hand off live HLS streams directly from Safari (iPhone, iPad, or Mac) to 2018–2026 Samsung Tizen TVs and Apple TV.</p>
+          <div class="cast-acts">
+            <button id="cast-airplay-btn" class="btn btn-sm btn-primary" type="button">Open AirPlay picker</button>
+          </div>
+        </section>
+
+        <section class="cast-sec">
+          <div class="cast-sec-head">
+            <h3 class="cast-sec-title">Other TV &amp; Mobile Options</h3>
+          </div>
+          <div class="cast-acts">
+            <button id="cast-remote-btn" class="btn btn-sm" type="button" hidden>Browser Remote Cast</button>
+            <a id="cast-android-intent" class="btn btn-sm" href="#" hidden>Open in TV Cast app</a>
+            <button id="cast-share-btn" class="btn btn-sm" type="button" hidden>Share stream</button>
+            <button id="cast-copy-url" class="btn btn-sm" type="button">Copy URL</button>
+            <button id="cast-dl-m3u" class="btn btn-sm" type="button">Download .m3u</button>
+          </div>
+          <p class="cast-note"><strong>Samsung Tizen TV tip:</strong> Enable Google Cast under <em>TV Settings → Connection → Google Cast</em> (2024–2026 &amp; select 2023 One UI Tizen models). 2018+ Tizen TVs also work with AirPlay 2 on Safari, and older Tizen models work with DLNA apps like Web Video Caster.</p>
+        </section>
+      </div>
+    </div>
+
     <!-- Actionable reminder notification banner -->
     <div id="rem-toast" class="rem-toast surface-strong" role="alert" hidden>
       <div class="rem-body">
@@ -898,6 +993,9 @@
 
   <!-- Offline-first XMLTV/JSON EPG engine -->
   <script>__EPG_JS__</script>
+
+  <!-- Google Cast, AirPlay 2 & Remote Playback engine -->
+  <script>__CAST_JS__</script>
 
   <!-- Application logic -->
   <script>__APP_JS__</script>

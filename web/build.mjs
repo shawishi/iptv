@@ -659,6 +659,7 @@ async function main() {
   const css = fs.readFileSync(path.join(SRC_DIR, 'styles.css'), 'utf8')
   const globeJs = safeInlineJs(path.join(SRC_DIR, 'globe.js'))
   const epgJs = safeInlineJs(path.join(SRC_DIR, 'epg.js'))
+  const castJs = safeInlineJs(path.join(SRC_DIR, 'cast.js'))
   const appJs = safeInlineJs(path.join(SRC_DIR, 'app.js'))
 
   const replacements = {
@@ -672,6 +673,7 @@ async function main() {
     '__HLS_GZ_B64__': hlsGz.toString('base64'),
     '__GLOBE_JS__': globeJs,
     '__EPG_JS__': epgJs,
+    '__CAST_JS__': castJs,
     '__APP_JS__': appJs
   }
 
