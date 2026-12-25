@@ -15,7 +15,39 @@ Open [`web/index.html`](./index.html) directly in any modern browser (Chrome, Ed
 - **Multi-View Studio (`M`)** — Watch up to 6 live streams simultaneously in `1×2`, `2×1`, `2×2`, `1+3` (spotlight), or `3×2` layouts with click-to-solo audio (or keys `1`–`6`), drag-and-drop tile swapping, independent resolution pinning, mirror cycling, and one-click presets (*Global News Desk*, *Around the World*, *Pinned*, *Current Country*).
 - **Stream Pinning & Resolution Pinning** — Pin channels (`P`) to float them to the top of lists, highlight their countries on the globe, and quick-dial them via the bottom dock or keys `1`–`9`. Pin a default HLS resolution policy (`Auto`, `Highest available`, `4K`, `1080p`, `720p`, `480p`, `360p`, `Lowest`) independently for the single player and Multi-View tiles.
 - **Unlimited Feed Picker & Duplicate Disambiguation** — Every stream in `streams/` is preserved with zero truncation. Channels with multiple feeds (e.g. 154 for Russia-1, 50 for BBC One, 46 for Caracol TV) open a searchable, scrollable upward dropdown (`‹` / `›` or `,` / `.`). Duplicate-named streams automatically display concise differentiating cues (feed ID, provider, host/port, `HEVC` codec, `backup`/`primary`, differing path segment, or `#1`/`#2`).
-- **Session Health, PiP & Local Reload** — Subtle live/failed indicators track streams tried during the current session. Includes Picture-in-Picture, technical stream info inspector, one-click URL / `mpv` / `VLC` copy, `.m3u` export (preserving `#EXTVLCOPT` headers), and drag-and-drop reload of a local `streams/` folder or `.m3u` files.
+- **Session Health, PiP & Local Reload** — Subtle live/failed indicators track streams tried during the current session. Includes Picture-in-Picture, technical stream info inspector, one-click URL / `mpv` / `VLC` copy, `.m3u` export (preserving `#EXTVLCOPT` headers and matching `x-tvg-url` attributes), and drag-and-drop reload of a local `streams/` folder or `.m3u` files.
+- **TV Guide / EPG (`E`) & `iptv-org/epg` Integration** — Full-screen virtualized 25-hour schedule timeline with sticky channel column, sticky programme labels, live amber `NOW` line, search, category filter, programme detail modal, and actionable reminders (saved in `localStorage` with optional browser notifications). Displays **Now & Up Next** + expandable schedule in the player, live show titles & progress bars in the country drawer, airing programme subtitles in Multi-View tiles, **On Air Now & Upcoming** matches in Omnisearch (`Ctrl/Cmd+K`), and a **Has guide** filter + **Airing now** sort.
+
+## TV Guide / EPG (`iptv-org/epg`)
+
+`web/index.html` stays 100% offline-ready at boot (no stale schedules baked into git). It embeds a compact index (`epg-map.json.gz`, ~148 KB) of `5,132` stream IDs across `160` `iptv-org/epg` grabber sites, plus `54` CORS-enabled `i.mjh.nz` packs.
+
+Inside the **TV Guide (`E`) → Sources & iptv-org/epg** tab you can:
+
+1. **Load Instant Browser Packs** — One-click fetch of 54 daily XMLTV packs from `iptv-org/epg`'s `i.mjh.nz` GitHub mirror (`Samsung TV Plus`, `Pluto TV`, `Plex`, `PBS`, `Roku`, `AU`/`NZ` free-to-air, `DStv`, `Singtel`, etc.) directly in the browser — even from `file://` — and cache them offline in `IndexedDB` (`meridian_epg_v1`).
+2. **Drag & Drop Any Guide** — Drop XMLTV (`.xml`, `.xml.gz`), `iptv-org/epg --json`, or Meridian compact `epg.json.gz` files anywhere on the window (or use **Import guide** / paste a CORS-enabled URL).
+3. **Export `channels.xml` for `iptv-org/epg`** — Generate a ready-to-run `channels.xml` scoped to the selected country, pinned streams, favorites, or the entire catalog, alongside copyable Node/Docker `iptv-org/epg` commands.
+
+### CLI EPG Fetcher (Node.js 18+, zero dependencies)
+
+Community guides in `iptv-org/epg/GUIDES.md` (`broadcastatlas.com`, `epg.kanya.io`) and `epgshare01.online` do not send browser CORS headers. Fetch them with `web/epg.mjs` (and optionally embed a fresh snapshot into your local `web/index.html`):
+
+```bash
+# Fetch official iptv-org/epg GUIDES.md hosts and bake into web/index.html
+npm run epg:fetch -- --guides --embed
+
+# Fetch specific countries (e.g. Israel, US, UK) or instant packs
+npm run epg:fetch -- --countries=il,us,uk --embed
+npm run epg:fetch -- --packs=SamsungTVPlus/us,PBS/all --out=web/epg.json.gz
+
+# Import a local guide or custom URL and embed
+node web/build.mjs --epg guide.xml.gz
+
+# Generate a channels.xml for https://github.com/iptv-org/epg
+npm run epg:channels -- --countries=il --out=channels.xml
+```
+
+*(Note: `web/epg.json.gz` is git-ignored so transient TV schedules are never committed.)*
 
 ## Rebuild After Updating `streams/`
 
@@ -27,7 +59,7 @@ npm run web:build
 node web/build.mjs
 ```
 
-To also refresh cached channel metadata from `iptv-org.github.io/api`:
+To also refresh cached channel metadata and `epg-map.json.gz` from `iptv-org.github.io/api`:
 
 ```bash
 npm run web:build:fetch

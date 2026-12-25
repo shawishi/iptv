@@ -111,3 +111,10 @@ THIS SOFTWARE.
 
 === iptv-org/database metadata (via iptv-org.github.io/api) ===
 CC0-1.0 Universal (Public Domain Dedication) - https://github.com/iptv-org/database
+
+=== iptv-org/epg & iptv-org/api guides metadata ===
+https://github.com/iptv-org/epg (The Unlicense / CC0-1.0)
+Channel-to-site mapping derived from https://iptv-org.github.io/api/guides.json.
+Optional user-fetched external EPG feeds (such as i.mjh.nz, Broadcast Atlas,
+epg.kanya.io, and epgshare01.online) retain their respective upstream attributions
+(e.g., Broadcast Atlas includes TVmaze entries under CC BY-SA 4.0).

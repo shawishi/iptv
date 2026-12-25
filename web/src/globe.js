@@ -457,6 +457,8 @@ window.createGlobeEngine = function createGlobeEngine(opts) {
     zoom2d: 1.0,
     offsetX: 0,
     targetOffsetX: 0,
+    offsetY: 0,
+    targetOffsetY: 0,
     flyAnim: null,
     vel3d: [0, 0],
     isDragging: false,
@@ -712,7 +714,8 @@ window.createGlobeEngine = function createGlobeEngine(opts) {
       for (const n of names) uni[n] = gl.getUniformLocation(prog, n)
 
       const maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 2048
-      const hiW = maxTex >= 4096 ? 4096 : 2048
+      const isCompact = Math.min(window.innerWidth, window.innerHeight) <= 540
+      const hiW = maxTex >= 4096 && !isCompact ? 4096 : 2048
       const hiH = hiW / 2
       const idW = maxTex >= 2048 ? 2048 : 1024
       const idH = idW / 2
@@ -789,18 +792,21 @@ window.createGlobeEngine = function createGlobeEngine(opts) {
 
   function baseRadius3d() {
     const availW = Math.max(240, cam.width + cam.offsetX * 2)
-    const availH = cam.height - 110
-    return Math.max(120, Math.min(availW, availH) * 0.445)
+    const availH = cam.width <= 768 ? cam.height - 150 : cam.height - 110
+    const mult = cam.width <= 540 ? 0.46 : 0.445
+    return Math.max(120, Math.min(availW, availH) * mult)
   }
 
   function baseScale2d() {
     const availW = Math.max(240, cam.width + cam.offsetX * 2)
-    return Math.max(100, Math.min(availW / 6.1, (cam.height - 128) / 3.16))
+    const availH = cam.width <= 768 ? cam.height - 160 : cam.height - 128
+    return Math.max(85, Math.min(availW / 5.75, availH / 3.16))
   }
 
   function stageCenter() {
     const cx = cam.width / 2 + cam.offsetX
-    const cy = cam.height / 2 + (cam.height > 680 ? 8 : 0)
+    const baseY = cam.width <= 768 ? -16 : (cam.height > 680 ? 8 : 0)
+    const cy = cam.height / 2 + cam.offsetY + baseY
     return [cx, cy]
   }
 
@@ -1271,11 +1277,12 @@ window.createGlobeEngine = function createGlobeEngine(opts) {
     cam.overlayDirty = false
   }
 
-  function pickAt(x, y) {
+  function pickAt(x, y, isTouch = false) {
     const proj = makeProjection()
     const pins = getSmallPins(proj)
     let bestPin = null
-    let bestD2 = 12 * 12
+    const pinR = isTouch || cam.width <= 768 ? 22 : 12
+    let bestD2 = pinR * pinR
     for (const p of pins) {
       const d2 = (p.x - x) ** 2 + (p.y - y) ** 2
       if (d2 < bestD2) { bestD2 = d2; bestPin = p.code }
@@ -1332,8 +1339,10 @@ window.createGlobeEngine = function createGlobeEngine(opts) {
   }
 
   function updateTargetOffset() {
+    const isMobile = cam.width <= 768
     const dw = cam.width <= 1120 ? 376 : 428
-    cam.targetOffsetX = cam.width > 680 && cam.drawerOpen ? -(dw + 24) / 2 : 0
+    cam.targetOffsetX = !isMobile && cam.drawerOpen ? -(dw + 24) / 2 : 0
+    cam.targetOffsetY = isMobile && cam.drawerOpen ? -Math.min(cam.height * 0.25, 200) : 0
   }
 
   function resize() {
@@ -1347,6 +1356,7 @@ window.createGlobeEngine = function createGlobeEngine(opts) {
     }
     updateTargetOffset()
     cam.offsetX = cam.targetOffsetX
+    cam.offsetY = cam.targetOffsetY
     cam.baseDirty = true
     cam.overlayDirty = true
   }
@@ -1364,9 +1374,12 @@ window.createGlobeEngine = function createGlobeEngine(opts) {
   function bindPointer() {
     const pointers = new Map()
     let dragMoved = false
+    let downPt = null
     let lastPt = null
     let pinchDist = 0
     let pinchZoom = 1
+    let pinchLastMid = null
+    let lastTap = { t: 0, x: 0, y: 0 }
 
     overlayCanvas.addEventListener('pointerdown', e => {
       if (e.button !== 0 && e.pointerType === 'mouse') return
@@ -1377,6 +1390,7 @@ window.createGlobeEngine = function createGlobeEngine(opts) {
       if (pointers.size === 1) {
         cam.isDragging = true
         dragMoved = false
+        downPt = { x: e.clientX, y: e.clientY }
         lastPt = { x: e.clientX, y: e.clientY }
         overlayCanvas.classList.add('is-dragging')
         callbacks.onHover(null, 0, 0)
@@ -1384,6 +1398,7 @@ window.createGlobeEngine = function createGlobeEngine(opts) {
         const [a, b] = [...pointers.values()]
         pinchDist = Math.hypot(b.x - a.x, b.y - a.y)
         pinchZoom = cam.proj === '3d' ? cam.zoom3d : cam.zoom2d
+        pinchLastMid = { x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5 }
         dragMoved = true
       }
     })
@@ -1396,9 +1411,29 @@ window.createGlobeEngine = function createGlobeEngine(opts) {
         pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
         if (pointers.size === 2 && pinchDist > 0) {
           const [a, b] = [...pointers.values()]
-          const factor = Math.hypot(b.x - a.x, b.y - a.y) / pinchDist
-          if (cam.proj === '3d') cam.zoom3d = clamp(pinchZoom * factor, 0.82, 14)
-          else cam.zoom2d = clamp(pinchZoom * factor, 0.95, 16)
+          const curDist = Math.hypot(b.x - a.x, b.y - a.y)
+          const factor = curDist / pinchDist
+          const mid = { x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5 }
+          if (cam.proj === '3d') {
+            cam.zoom3d = clamp(pinchZoom * factor, 0.82, 14)
+          } else {
+            const [cx, cy] = stageCenter()
+            const prev = cam.zoom2d
+            const next = clamp(pinchZoom * factor, 0.95, 16)
+            const ratio = next / prev
+            const mx = mid.x - rect.left - cx
+            const my = mid.y - rect.top - cy
+            const mdx = pinchLastMid ? mid.x - pinchLastMid.x : 0
+            const mdy = pinchLastMid ? mid.y - pinchLastMid.y : 0
+            const maxX = baseScale2d() * next * 2.5
+            const maxY = baseScale2d() * next * 1.3
+            cam.pan2d = [
+              clamp(mx - (mx - cam.pan2d[0]) * ratio + mdx, -maxX, maxX),
+              clamp(my - (my - cam.pan2d[1]) * ratio + mdy, -maxY, maxY)
+            ]
+            cam.zoom2d = next
+          }
+          pinchLastMid = mid
           cam.baseDirty = true
           cam.overlayDirty = true
           scheduleSettle()
@@ -1407,28 +1442,33 @@ window.createGlobeEngine = function createGlobeEngine(opts) {
         if (cam.isDragging && lastPt) {
           const dx = e.clientX - lastPt.x
           const dy = e.clientY - lastPt.y
-          if (Math.hypot(dx, dy) > 2.5) dragMoved = true
-          if (cam.proj === '3d') {
-            const sens = 0.28 / Math.sqrt(cam.zoom3d)
-            const dl = dx * sens
-            const dp = -dy * sens
-            cam.rot[0] = (cam.rot[0] + dl) % 360
-            cam.rot[1] = clamp(cam.rot[1] + dp, -82, 82)
-            cam.vel3d = [dl * 0.72, dp * 0.72]
-          } else {
-            const maxX = baseScale2d() * cam.zoom2d * 2.5
-            const maxY = baseScale2d() * cam.zoom2d * 1.3
-            cam.pan2d = [clamp(cam.pan2d[0] + dx, -maxX, maxX), clamp(cam.pan2d[1] + dy, -maxY, maxY)]
+          const tapTol = e.pointerType === 'mouse' ? 3 : 9
+          if (!dragMoved && downPt && Math.hypot(e.clientX - downPt.x, e.clientY - downPt.y) > tapTol) {
+            dragMoved = true
+          }
+          if (dragMoved) {
+            if (cam.proj === '3d') {
+              const sens = (e.pointerType === 'mouse' ? 0.28 : 0.34) / Math.sqrt(cam.zoom3d)
+              const dl = dx * sens
+              const dp = -dy * sens
+              cam.rot[0] = (cam.rot[0] + dl) % 360
+              cam.rot[1] = clamp(cam.rot[1] + dp, -82, 82)
+              cam.vel3d = [dl * 0.72, dp * 0.72]
+            } else {
+              const maxX = baseScale2d() * cam.zoom2d * 2.5
+              const maxY = baseScale2d() * cam.zoom2d * 1.3
+              cam.pan2d = [clamp(cam.pan2d[0] + dx, -maxX, maxX), clamp(cam.pan2d[1] + dy, -maxY, maxY)]
+            }
+            cam.baseDirty = true
+            cam.overlayDirty = true
+            scheduleSettle()
           }
           lastPt = { x: e.clientX, y: e.clientY }
-          cam.baseDirty = true
-          cam.overlayDirty = true
-          scheduleSettle()
         }
         return
       }
       if (e.pointerType === 'mouse') {
-        const hit = pickAt(x, y)
+        const hit = pickAt(x, y, false)
         if (hit !== cam.hoveredCode) {
           cam.hoveredCode = hit
           overlayCanvas.classList.toggle('is-hovering', Boolean(hit))
@@ -1443,13 +1483,40 @@ window.createGlobeEngine = function createGlobeEngine(opts) {
     const end = e => {
       if (!pointers.has(e.pointerId)) return
       pointers.delete(e.pointerId)
+      if (pointers.size === 1) {
+        // Transition cleanly from 2-finger pinch back to 1-finger pan without jumping
+        const rem = pointers.values().next().value
+        lastPt = { x: rem.x, y: rem.y }
+        pinchDist = 0
+        pinchLastMid = null
+        dragMoved = true
+        return
+      }
       if (pointers.size === 0) {
-        const wasClick = cam.isDragging && !dragMoved
+        const wasClick = cam.isDragging && !dragMoved && e.type !== 'pointercancel'
         cam.isDragging = false
+        pinchDist = 0
+        pinchLastMid = null
         overlayCanvas.classList.remove('is-dragging')
         if (wasClick) {
           const rect = overlayCanvas.getBoundingClientRect()
-          callbacks.onClick(pickAt(e.clientX - rect.left, e.clientY - rect.top))
+          const rx = e.clientX - rect.left
+          const ry = e.clientY - rect.top
+          const isTouch = e.pointerType !== 'mouse'
+          const hit = pickAt(rx, ry, isTouch)
+          const now = performance.now()
+          if (!hit && isTouch && !cam.drawerOpen && now - lastTap.t < 300 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 32) {
+            lastTap.t = 0
+            if (cam.proj === '3d') flyTo(-cam.rot[0], -cam.rot[1], cam.zoom3d * 1.7, 240)
+            else {
+              cam.zoom2d = clamp(cam.zoom2d * 1.7, 0.95, 16)
+              cam.baseDirty = true
+              cam.overlayDirty = true
+            }
+          } else {
+            lastTap = { t: now, x: e.clientX, y: e.clientY }
+            callbacks.onClick(hit)
+          }
         } else {
           scheduleSettle()
           cam.overlayDirty = true
@@ -1518,13 +1585,15 @@ window.createGlobeEngine = function createGlobeEngine(opts) {
       cam.baseDirty = true
     }
 
-    if (Math.abs(cam.offsetX - cam.targetOffsetX) > 0.35) {
+    if (Math.abs(cam.offsetX - cam.targetOffsetX) > 0.35 || Math.abs(cam.offsetY - cam.targetOffsetY) > 0.35) {
       const k = cam.reducedMotion ? 1 : 1 - Math.pow(0.0005, dt / 1000)
       cam.offsetX += (cam.targetOffsetX - cam.offsetX) * k
+      cam.offsetY += (cam.targetOffsetY - cam.offsetY) * k
       cam.baseDirty = true
       cam.overlayDirty = true
-    } else if (cam.offsetX !== cam.targetOffsetX) {
+    } else if (cam.offsetX !== cam.targetOffsetX || cam.offsetY !== cam.targetOffsetY) {
       cam.offsetX = cam.targetOffsetX
+      cam.offsetY = cam.targetOffsetY
       cam.baseDirty = true
       cam.overlayDirty = true
     }
@@ -1668,6 +1737,7 @@ window.createGlobeEngine = function createGlobeEngine(opts) {
       cam.vel3d = [0, 0]
       updateTargetOffset()
       cam.offsetX = cam.targetOffsetX
+      cam.offsetY = cam.targetOffsetY
       if (proj === '2d') {
         cam.zoom2d = 1.0
         cam.pan2d = [0, 0]

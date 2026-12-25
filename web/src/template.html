@@ -3,6 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta id="meta-theme-color" name="theme-color" content="#040912" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Meridian — Offline IPTV World Atlas</title>
   <meta name="description" content="Explore, pin, shuffle, and multi-view publicly available IPTV streams by host and origin country on a GPU-accelerated offline 3D globe and 2D world atlas." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23071220'/%3E%3Cg fill='none' stroke='%23f0b443' stroke-width='1.6'%3E%3Ccircle cx='12' cy='12' r='7.5'/%3E%3Cellipse cx='12' cy='12' rx='3.5' ry='7.5'/%3E%3Cpath d='M5 9.6h14M5 14.4h14'/%3E%3C/g%3E%3C/svg%3E" />
@@ -75,6 +79,12 @@
             <span id="filters-badge" class="badge" hidden>0</span>
           </button>
           <span class="divider-v" aria-hidden="true"></span>
+          <button id="epg-btn" class="pill-btn" type="button" title="Open TV Guide / EPG (E)" aria-label="Open TV Guide">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M8.5 4.5v15M3 9.5h18M8.5 14.5h12.5" stroke-linecap="round"/></svg>
+            <span class="pill-label">Guide</span>
+            <span id="epg-badge" class="badge" hidden>0</span>
+          </button>
+          <span class="divider-v" aria-hidden="true"></span>
           <button id="mv-btn" class="pill-btn" type="button" title="Open Multi-View studio (M)" aria-label="Open Multi-View">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="4.5" width="7" height="6.2" rx="1.3"/><rect x="13.5" y="4.5" width="7" height="6.2" rx="1.3"/><rect x="3.5" y="13.3" width="7" height="6.2" rx="1.3"/><rect x="13.5" y="13.3" width="7" height="6.2" rx="1.3"/></svg>
             <span class="pill-label">Multi</span>
@@ -144,6 +154,7 @@
         <button id="f-cross" class="chip-toggle" type="button" aria-pressed="false" title="Channel origin differs from host playlist country">Cross-border</button>
         <button id="f-noday" class="chip-toggle" type="button" aria-pressed="false" title="Only show countries currently in daytime">Daytime now</button>
         <button id="f-pinned" class="chip-toggle" type="button" aria-pressed="false" title="Only show pinned streams">Pinned only</button>
+        <button id="f-epg" class="chip-toggle" type="button" aria-pressed="false" title="Only show streams with loaded EPG schedule">Has guide</button>
       </div>
       <div class="popover-foot">
         <span id="filter-summary" class="muted mono-sm"></span>
@@ -257,6 +268,7 @@
 
     <!-- Right floating inspector drawer (Country / Directory / Saved) -->
     <aside id="drawer" class="drawer surface-strong" aria-label="Channel inspector" aria-hidden="true">
+      <button id="drawer-handle" class="drawer-handle" type="button" aria-label="Expand or dismiss panel"><span></span></button>
       <div class="drawer-head">
         <div class="drawer-title-wrap">
           <button id="drawer-back" class="icon-btn icon-btn-xs" type="button" aria-label="All countries" title="All countries" hidden>
@@ -289,6 +301,7 @@
 
       <!-- Tabs -->
       <div id="drawer-tabs" class="drawer-tabs" role="tablist" hidden></div>
+      <div id="drawer-epg-bar" class="drawer-epg-bar" hidden></div>
 
       <!-- Drawer controls -->
       <div id="drawer-controls" class="drawer-controls">
@@ -312,6 +325,7 @@
           <button id="d-nogeo" class="chip-toggle chip-xs" type="button" aria-pressed="false">No geo-block</button>
           <button id="d-247" class="chip-toggle chip-xs" type="button" aria-pressed="false">24/7</button>
           <button id="d-pinned" class="chip-toggle chip-xs" type="button" aria-pressed="false">Pinned</button>
+          <button id="d-epg" class="chip-toggle chip-xs" type="button" aria-pressed="false">Has guide</button>
         </div>
       </div>
 
@@ -401,12 +415,32 @@
             <button id="m-next-btn" class="mirror-step" type="button" title="Next feed (.)" aria-label="Next feed">›</button>
           </div>
 
+          <!-- Now & Up Next EPG strip -->
+          <div id="player-epg" class="player-epg" hidden>
+            <button id="p-epg-toggle" class="p-epg-head" type="button" aria-expanded="false" aria-controls="p-epg-sched">
+              <div class="p-epg-main">
+                <div class="p-epg-top">
+                  <span id="p-epg-now" class="p-epg-now"></span>
+                  <span id="p-epg-ep" class="tag tag-teal" hidden></span>
+                </div>
+                <div id="p-epg-next" class="p-epg-next muted"></div>
+              </div>
+              <div class="p-epg-right">
+                <span id="p-epg-time" class="mono-xs muted"></span>
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+            </button>
+            <div class="p-epg-prog"><div id="p-epg-bar" class="p-epg-bar"></div></div>
+            <div id="p-epg-sched" class="p-epg-sched" hidden></div>
+          </div>
+
           <div class="player-foot">
             <div class="player-tools">
               <button id="p-copy-url" class="chip-btn" type="button" title="Copy direct stream URL">Copy URL</button>
               <button id="p-copy-mpv" class="chip-btn" type="button" title="Copy mpv command with headers">mpv</button>
               <button id="p-copy-vlc" class="chip-btn" type="button" title="Copy VLC command with headers">VLC</button>
               <button id="p-dl-m3u" class="chip-btn" type="button" title="Download single-stream .m3u with #EXTVLCOPT">.m3u</button>
+              <button id="p-guide-btn" class="chip-btn" type="button" title="Open TV Guide / EPG for this stream (E)">Guide</button>
               <button id="p-info-btn" class="chip-btn" type="button" aria-expanded="false" aria-controls="p-info-panel" title="Stream technical details">Info</button>
             </div>
             <div class="player-tech">
@@ -508,6 +542,50 @@
       </div>
     </footer>
 
+    <!-- Mobile quick stage controls (shown on mobile when drawer/player closed) -->
+    <div id="mobile-stage-tools" class="mobile-stage-tools" aria-label="Map quick controls">
+      <div class="seg-group surface" id="mobile-proj-quick" role="group" aria-label="Map projection">
+        <button class="seg-btn seg-neutral is-active" type="button" data-proj="3d" aria-pressed="true">3D</button>
+        <button class="seg-btn seg-neutral" type="button" data-proj="2d" aria-pressed="false">2D</button>
+      </div>
+      <button id="m-fly-quick" class="ctrl-btn surface" type="button" title="Fly to a random country">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polygon points="15.8 8.2 13.7 13.7 8.2 15.8 10.3 10.3 15.8 8.2" stroke-linejoin="round"/></svg>
+        <span>Fly random</span>
+      </button>
+      <div class="zoom-group surface" role="group" aria-label="Zoom">
+        <button id="m-zoom-out" class="icon-btn icon-btn-sm" type="button" aria-label="Zoom out">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14" stroke-linecap="round"/></svg>
+        </button>
+        <button id="m-zoom-in" class="icon-btn icon-btn-sm" type="button" aria-label="Zoom in">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile bottom navigation bar (shown only on mobile screens) -->
+    <nav id="mobile-nav" class="mobile-nav surface-strong" aria-label="Mobile navigation">
+      <button id="mn-dir-btn" class="mnav-btn" type="button" data-mnav="dir">
+        <span class="mnav-ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3.5 9.5h17M3.5 14.5h17"/></svg></span>
+        <span class="mnav-lbl">Countries</span>
+      </button>
+      <button id="mn-epg-btn" class="mnav-btn" type="button" data-mnav="epg">
+        <span class="mnav-ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M8.5 4.5v15M3 9.5h18M8.5 14.5h12.5" stroke-linecap="round"/></svg><span id="mn-epg-badge" class="mnav-badge" hidden>0</span></span>
+        <span class="mnav-lbl">Guide</span>
+      </button>
+      <button id="mn-surprise-btn" class="mnav-btn mnav-accent" type="button" data-mnav="surprise">
+        <span class="mnav-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" aria-hidden="true"><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z" stroke-linejoin="round"/></svg></span>
+        <span class="mnav-lbl">Surprise</span>
+      </button>
+      <button id="mn-mv-btn" class="mnav-btn" type="button" data-mnav="mv">
+        <span class="mnav-ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="3.5" y="4.5" width="7" height="6.2" rx="1.3"/><rect x="13.5" y="4.5" width="7" height="6.2" rx="1.3"/><rect x="3.5" y="13.3" width="7" height="6.2" rx="1.3"/><rect x="13.5" y="13.3" width="7" height="6.2" rx="1.3"/></svg><span id="mn-mv-badge" class="mnav-badge badge-teal" hidden>0</span></span>
+        <span class="mnav-lbl">Multi</span>
+      </button>
+      <button id="mn-saved-btn" class="mnav-btn" type="button" data-mnav="saved">
+        <span class="mnav-ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="m12 3.4 2.65 5.38 5.93.86-4.29 4.18 1.01 5.9L12 16.93l-5.3 2.79 1.01-5.9-4.29-4.18 5.93-.86L12 3.4Z" stroke-linejoin="round"/></svg><span id="mn-saved-badge" class="mnav-badge" hidden>0</span></span>
+        <span class="mnav-lbl">Saved</span>
+      </button>
+    </nav>
+
     <!-- Upward searchable Feed / Mirror selector popover -->
     <div id="mirror-popover" class="mirror-popover surface-strong" role="dialog" aria-label="Select stream feed" hidden>
       <div id="mirror-search-wrap" class="mirror-search-wrap">
@@ -531,6 +609,7 @@
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M18 6 6 18M6 6l12 12" stroke-linecap="round"/></svg>
           </button>
           <kbd class="kbd">Esc</kbd>
+          <button id="omni-close-btn" class="text-btn omni-close-mobile" type="button">Cancel</button>
         </div>
         <div id="omni-body" class="omni-body" role="listbox"></div>
         <div class="omni-foot mono-xs muted">
@@ -557,6 +636,7 @@
             <div><dt><kbd>W</kbd></dt><dd>Fly somewhere random</dd></div>
             <div><dt><kbd>H</kbd></dt><dd>Toggle shuffle mode</dd></div>
             <div><dt><kbd>M</kbd></dt><dd>Toggle Multi-View studio</dd></div>
+            <div><dt><kbd>E</kbd></dt><dd>Open TV Guide / EPG</dd></div>
             <div><dt><kbd>1</kbd>–<kbd>9</kbd></dt><dd>Tune pinned stream (or solo tile)</dd></div>
             <div><dt><kbd>Esc</kbd></dt><dd>Close modal, studio, or drawer</dd></div>
           </dl>
@@ -615,10 +695,185 @@
       <div id="mv-grid" class="mv-grid" data-layout="2x2"></div>
     </section>
 
+    <!-- TV Guide & EPG Manager Overlay -->
+    <section id="epg-overlay" class="epg-overlay" role="dialog" aria-modal="true" aria-label="TV Guide and EPG" hidden>
+      <header class="epg-bar">
+        <div class="epg-bar-left">
+          <strong class="mv-title">TV Guide</strong>
+          <span id="epg-clock" class="mono-xs muted"></span>
+          <div class="seg-group seg-boxed" id="epg-tab-group" role="tablist" aria-label="TV Guide view">
+            <button class="seg-btn seg-neutral is-active" type="button" role="tab" data-etab="grid" aria-selected="true">Schedule Grid</button>
+            <button class="seg-btn seg-neutral" type="button" role="tab" data-etab="sources" aria-selected="false">Sources &amp; iptv-org/epg</button>
+          </div>
+          <span id="epg-stats-label" class="mono-xs muted hide-xs"></span>
+        </div>
+        <div class="epg-bar-right">
+          <button id="epg-upload-top" class="btn btn-sm" type="button" title="Import local XMLTV or JSON guide">Import guide</button>
+          <button id="epg-close" class="btn btn-sm btn-primary" type="button" title="Return to atlas (Esc)">Done</button>
+          <input id="input-epg" type="file" multiple accept=".xml,.gz,.json,application/xml,text/xml,application/gzip,application/json" hidden />
+        </div>
+      </header>
+
+      <!-- Schedule Timeline Grid View -->
+      <div id="epg-grid-view" class="epg-grid-view">
+        <div class="epg-toolbar">
+          <div class="seg-group seg-boxed" id="epg-scope-group" role="group" aria-label="Guide scope">
+            <button class="seg-btn seg-neutral is-active" type="button" data-escope="all">All loaded</button>
+            <button id="epg-scope-country" class="seg-btn seg-neutral" type="button" data-escope="country" hidden>Country</button>
+            <button class="seg-btn seg-neutral" type="button" data-escope="saved">Pinned &amp; Favs</button>
+          </div>
+          <div class="mini-search epg-search">
+            <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5" stroke-linecap="round"/></svg>
+            <input id="epg-search" type="search" autocomplete="off" spellcheck="false" placeholder="Search shows, movies, sports, channels…" aria-label="Search TV Guide" />
+          </div>
+          <select id="epg-cat" class="select select-sm" aria-label="Filter guide by category"></select>
+          <button id="epg-browser-only" class="chip-toggle chip-xs" type="button" aria-pressed="false">Browser-ready</button>
+          <button id="epg-jump-now" class="btn btn-xs" type="button" title="Scroll timeline to current time">Jump to Now</button>
+        </div>
+
+        <div id="epg-scroll" class="epg-scroll" tabindex="0">
+          <div id="epg-canvas" class="epg-canvas">
+            <div class="epg-ruler-row">
+              <div class="epg-corner mono-xs muted">Channel</div>
+              <div id="epg-ruler" class="epg-ruler"></div>
+            </div>
+            <div id="epg-rows-spacer" class="epg-rows-spacer">
+              <div id="epg-rows" class="epg-rows"></div>
+            </div>
+            <div id="epg-now-line" class="epg-now-line" aria-hidden="true"></div>
+          </div>
+          <div id="epg-grid-empty" class="epg-empty" hidden>
+            <p id="epg-empty-title" class="empty-title">No TV guide loaded yet</p>
+            <p id="epg-empty-copy" class="empty-copy muted">Load an instant CORS-free pack, drop a <code>guide.xml.gz</code> from <code>iptv-org/epg</code>, or export a custom <code>channels.xml</code>.</p>
+            <button id="epg-empty-btn" class="btn btn-primary" type="button">Open EPG Sources</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sources & iptv-org/epg Companion View -->
+      <div id="epg-sources-view" class="epg-sources-view" hidden>
+        <div class="epg-sources-inner">
+          <div class="epg-col">
+            <section id="epg-loaded-sec" class="epg-card" hidden>
+              <div class="epg-card-head">
+                <h3>Loaded Guides <span class="mono-xs muted">(cached offline)</span></h3>
+                <button id="epg-clear-all" class="text-btn" type="button">Clear all</button>
+              </div>
+              <div id="epg-loaded-list" class="epg-list"></div>
+            </section>
+
+            <section class="epg-card">
+              <div class="epg-card-head">
+                <h3>Import File or Custom URL</h3>
+              </div>
+              <p class="epg-copy muted">Supports XMLTV (<code>.xml</code>, <code>.xml.gz</code>), <code>iptv-org/epg --json</code>, and Meridian compact <code>epg.json.gz</code>. You can also drag &amp; drop files anywhere on the window.</p>
+              <div class="inline-actions" style="margin-bottom:10px">
+                <button id="epg-pick-file" class="btn btn-sm btn-primary" type="button">Choose guide file…</button>
+              </div>
+              <form id="epg-url-form" class="epg-url-form">
+                <input id="epg-url-input" class="epg-url-input" type="url" placeholder="https://example.com/guide.xml.gz" aria-label="XMLTV or JSON guide URL" />
+                <button id="epg-url-btn" class="btn btn-sm" type="submit">Fetch</button>
+              </form>
+              <p id="epg-url-msg" class="epg-url-msg" hidden></p>
+            </section>
+
+            <section class="epg-card">
+              <div class="epg-card-head">
+                <h3>Official iptv-org/epg Community Guides</h3>
+                <a class="text-btn" href="https://github.com/iptv-org/epg/blob/master/GUIDES.md" target="_blank" rel="noopener noreferrer">GUIDES.md ↗</a>
+              </div>
+              <p class="epg-copy muted">Listed in <code>iptv-org/epg</code>. Hosts without CORS headers can be downloaded and dropped here, or fetched in Node with <code>npm run epg:fetch -- --guides --embed</code>.</p>
+              <div id="epg-comm-list" class="epg-list"></div>
+            </section>
+
+            <section class="epg-card">
+              <div class="epg-card-head">
+                <h3>iptv-org/epg Grabber &amp; channels.xml</h3>
+                <a class="text-btn" href="https://github.com/iptv-org/epg" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+              </div>
+              <p id="epg-builder-summary" class="epg-copy muted"></p>
+              <div class="epg-builder-row">
+                <select id="epg-builder-scope" class="select select-sm" aria-label="Export scope"></select>
+                <button id="epg-dl-channels" class="btn btn-sm btn-primary" type="button">Download channels.xml</button>
+              </div>
+              <div id="epg-builder-sites" class="epg-sites-wrap"></div>
+              <div class="epg-cmds">
+                <div class="epg-cmd-row">
+                  <code id="epg-cmd-cli">npm run epg:fetch -- --guides --embed</code>
+                  <button class="chip-btn" type="button" data-copy-el="epg-cmd-cli">Copy</button>
+                </div>
+                <div class="epg-cmd-row">
+                  <code id="epg-cmd-grab">npm run grab --- --channels=channels.xml --gzip --days=2</code>
+                  <button class="chip-btn" type="button" data-copy-el="epg-cmd-grab">Copy</button>
+                </div>
+                <div class="epg-cmd-row">
+                  <code id="epg-cmd-docker">docker run --rm -v "$PWD:/epg/public" -e GZIP=true -e DAYS=2 -e RUN_AT_STARTUP=true ghcr.io/iptv-org/epg:master</code>
+                  <button class="chip-btn" type="button" data-copy-el="epg-cmd-docker">Copy</button>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <div class="epg-col">
+            <section class="epg-card epg-packs-card">
+              <div class="epg-card-head">
+                <h3>Instant Browser Packs <span class="tag tag-teal">No server · CORS OK</span></h3>
+              </div>
+              <p class="epg-copy muted">Live daily XMLTV packs from <code>iptv-org/epg</code>'s <code>i.mjh.nz</code> GitHub mirror (fetched straight in your browser and cached offline in IndexedDB).</p>
+              <div class="mini-search" style="margin-bottom:10px">
+                <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5" stroke-linecap="round"/></svg>
+                <input id="epg-pack-search" type="search" autocomplete="off" spellcheck="false" placeholder="Filter 54 packs (e.g. US, UK, AU, Pluto, Samsung, PBS)…" aria-label="Filter instant packs" />
+              </div>
+              <div id="epg-pack-rec" class="epg-pack-rec" hidden></div>
+              <div id="epg-pack-grid" class="epg-pack-grid"></div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Programme Detail Modal -->
+    <div id="prog-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Programme details" hidden>
+      <div class="prog-card surface-strong">
+        <div class="popover-head">
+          <div class="prog-head-meta">
+            <span id="prog-flag"></span>
+            <span id="prog-ch" class="muted mono-sm"></span>
+            <span id="prog-live-tag" class="status-tag is-live" hidden>ON NOW</span>
+          </div>
+          <button id="prog-close" class="icon-btn icon-btn-xs" type="button" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6 6 18M6 6l12 12" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <h2 id="prog-title" class="prog-title"></h2>
+        <p id="prog-sub" class="prog-sub muted" hidden></p>
+        <p id="prog-time" class="prog-time mono-sm"></p>
+        <p id="prog-desc" class="prog-desc"></p>
+        <div class="prog-actions">
+          <button id="prog-tune" class="btn btn-primary" type="button">Tune channel</button>
+          <button id="prog-remind" class="btn" type="button" hidden>Remind me</button>
+          <button id="prog-pin" class="btn" type="button">Pin</button>
+          <button id="prog-mv" class="btn" type="button">+ Multi-View</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Actionable reminder notification banner -->
+    <div id="rem-toast" class="rem-toast surface-strong" role="alert" hidden>
+      <div class="rem-body">
+        <strong id="rem-title"></strong>
+        <span id="rem-sub" class="muted"></span>
+      </div>
+      <div class="inline-actions">
+        <button id="rem-tune" class="btn btn-xs btn-primary" type="button">Tune now</button>
+        <button id="rem-dismiss" class="icon-btn icon-btn-xs" type="button" aria-label="Dismiss">×</button>
+      </div>
+    </div>
+
     <!-- Drag-and-drop overlay -->
     <div id="dropzone" class="dropzone" hidden aria-hidden="true">
       <div class="dropzone-card surface-strong">
-        <p class="dropzone-title">Drop <code>.m3u</code> playlists or a <code>streams/</code> folder</p>
+        <p class="dropzone-title">Drop <code>.m3u</code> playlists or EPG guides (<code>.xml</code> / <code>.xml.gz</code> / <code>.json</code>)</p>
         <p class="dropzone-sub muted">Parsed locally in your browser — nothing leaves your device.</p>
       </div>
     </div>
@@ -631,6 +886,8 @@
   <script type="application/octet-stream+gz" id="atlas-topo-gz">__TOPO_GZ_B64__</script>
   <script type="application/octet-stream+gz" id="atlas-topo110-gz">__TOPO110_GZ_B64__</script>
   <script type="application/octet-stream+gz" id="atlas-data-gz">__DATA_GZ_B64__</script>
+  <script type="application/octet-stream+gz" id="atlas-epgmap-gz">__EPGMAP_GZ_B64__</script>
+  <script type="application/octet-stream+gz" id="atlas-epg-gz">__EPG_GZ_B64__</script>
   <script type="application/octet-stream+gz" id="atlas-hls-gz">__HLS_GZ_B64__</script>
 
   <!-- Vendored d3-array, d3-geo, topojson-client (ISC) -->
@@ -638,6 +895,9 @@
 
   <!-- WebGL 3D/2D globe engine (with fast Canvas 2D fallback) -->
   <script>__GLOBE_JS__</script>
+
+  <!-- Offline-first XMLTV/JSON EPG engine -->
+  <script>__EPG_JS__</script>
 
   <!-- Application logic -->
   <script>__APP_JS__</script>

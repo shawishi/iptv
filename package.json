@@ -24,6 +24,8 @@
     "test": "npx vitest run --no-file-parallelism",
     "web:build": "node web/build.mjs",
     "web:build:fetch": "node web/build.mjs --fetch-meta",
+    "epg:fetch": "node web/epg.mjs",
+    "epg:channels": "node web/epg.mjs channels",
     "postinstall": "npm run api:load"
   },
   "author": "Arhey",

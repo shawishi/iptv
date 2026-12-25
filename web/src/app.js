@@ -1,4 +1,4 @@
-/* global createGlobeEngine */
+/* global createGlobeEngine, createEpgEngine */
 (() => {
   'use strict'
 
@@ -58,6 +58,7 @@
   const STORAGE_KEY = 'meridian_iptv_v2'
   const ROW_H_CHANNEL = 70
   const ROW_H_COUNTRY = 52
+  const ROW_H_EPG = 54
   const OVERSCAN = 6
 
   const $ = id => document.getElementById(id)
@@ -94,6 +95,9 @@
     fCross: $('f-cross'),
     fDay: $('f-noday'),
     fPinned: $('f-pinned'),
+    fEpg: $('f-epg'),
+    epgBtn: $('epg-btn'),
+    epgBadge: $('epg-badge'),
     mvBtn: $('mv-btn'),
     mvBadge: $('mv-badge'),
     savedBtn: $('saved-btn'),
@@ -127,6 +131,7 @@
     drawerClose: $('drawer-close'),
     catMix: $('cat-mix'),
     drawerTabs: $('drawer-tabs'),
+    drawerEpgBar: $('drawer-epg-bar'),
     drawerSearch: $('drawer-search'),
     drawerSort: $('drawer-sort'),
     drawerCatsWrap: $('drawer-cats-wrap'),
@@ -139,6 +144,7 @@
     dNogeo: $('d-nogeo'),
     d247: $('d-247'),
     dPinned: $('d-pinned'),
+    dEpg: $('d-epg'),
     drawerListWrap: $('drawer-list-wrap'),
     drawerSpacer: $('drawer-spacer'),
     drawerItems: $('drawer-items'),
@@ -180,10 +186,19 @@
     mirrorSearch: $('mirror-search'),
     mirrorCount: $('mirror-count'),
     mirrorList: $('mirror-list'),
+    playerEpg: $('player-epg'),
+    pEpgToggle: $('p-epg-toggle'),
+    pEpgNow: $('p-epg-now'),
+    pEpgEp: $('p-epg-ep'),
+    pEpgNext: $('p-epg-next'),
+    pEpgTime: $('p-epg-time'),
+    pEpgBar: $('p-epg-bar'),
+    pEpgSched: $('p-epg-sched'),
     pCopyUrl: $('p-copy-url'),
     pCopyMpv: $('p-copy-mpv'),
     pCopyVlc: $('p-copy-vlc'),
     pDlM3u: $('p-dl-m3u'),
+    pGuideBtn: $('p-guide-btn'),
     pInfoBtn: $('p-info-btn'),
     pInfoPanel: $('p-info-panel'),
     pLevel: $('p-level'),
@@ -224,6 +239,84 @@
     mvClear: $('mv-clear'),
     mvClose: $('mv-close'),
     mvGrid: $('mv-grid'),
+    epgOverlay: $('epg-overlay'),
+    epgClock: $('epg-clock'),
+    epgTabGroup: $('epg-tab-group'),
+    epgStatsLabel: $('epg-stats-label'),
+    epgUploadTop: $('epg-upload-top'),
+    epgClose: $('epg-close'),
+    inputEpg: $('input-epg'),
+    epgGridView: $('epg-grid-view'),
+    epgScopeGroup: $('epg-scope-group'),
+    epgScopeCountry: $('epg-scope-country'),
+    epgSearch: $('epg-search'),
+    epgCat: $('epg-cat'),
+    epgBrowserOnly: $('epg-browser-only'),
+    epgJumpNow: $('epg-jump-now'),
+    epgScroll: $('epg-scroll'),
+    epgCanvas: $('epg-canvas'),
+    epgRuler: $('epg-ruler'),
+    epgRowsSpacer: $('epg-rows-spacer'),
+    epgRows: $('epg-rows'),
+    epgNowLine: $('epg-now-line'),
+    epgGridEmpty: $('epg-grid-empty'),
+    epgEmptyTitle: $('epg-empty-title'),
+    epgEmptyCopy: $('epg-empty-copy'),
+    epgEmptyBtn: $('epg-empty-btn'),
+    epgSourcesView: $('epg-sources-view'),
+    epgLoadedSec: $('epg-loaded-sec'),
+    epgClearAll: $('epg-clear-all'),
+    epgLoadedList: $('epg-loaded-list'),
+    epgPickFile: $('epg-pick-file'),
+    epgUrlForm: $('epg-url-form'),
+    epgUrlInput: $('epg-url-input'),
+    epgUrlBtn: $('epg-url-btn'),
+    epgUrlMsg: $('epg-url-msg'),
+    epgCommList: $('epg-comm-list'),
+    epgBuilderSummary: $('epg-builder-summary'),
+    epgBuilderScope: $('epg-builder-scope'),
+    epgDlChannels: $('epg-dl-channels'),
+    epgBuilderSites: $('epg-builder-sites'),
+    epgCmdCli: $('epg-cmd-cli'),
+    epgCmdGrab: $('epg-cmd-grab'),
+    epgCmdDocker: $('epg-cmd-docker'),
+    epgPackSearch: $('epg-pack-search'),
+    epgPackRec: $('epg-pack-rec'),
+    epgPackGrid: $('epg-pack-grid'),
+    progModal: $('prog-modal'),
+    progFlag: $('prog-flag'),
+    progCh: $('prog-ch'),
+    progLiveTag: $('prog-live-tag'),
+    progClose: $('prog-close'),
+    progTitle: $('prog-title'),
+    progSub: $('prog-sub'),
+    progTime: $('prog-time'),
+    progDesc: $('prog-desc'),
+    progTune: $('prog-tune'),
+    progRemind: $('prog-remind'),
+    progPin: $('prog-pin'),
+    progMv: $('prog-mv'),
+    remToast: $('rem-toast'),
+    remTitle: $('rem-title'),
+    remSub: $('rem-sub'),
+    remTune: $('rem-tune'),
+    remDismiss: $('rem-dismiss'),
+    metaThemeColor: $('meta-theme-color'),
+    drawerHandle: $('drawer-handle'),
+    omniCloseBtn: $('omni-close-btn'),
+    mobileProjQuick: $('mobile-proj-quick'),
+    mFlyQuick: $('m-fly-quick'),
+    mZoomOut: $('m-zoom-out'),
+    mZoomIn: $('m-zoom-in'),
+    mobileNav: $('mobile-nav'),
+    mnDirBtn: $('mn-dir-btn'),
+    mnEpgBtn: $('mn-epg-btn'),
+    mnEpgBadge: $('mn-epg-badge'),
+    mnSurpriseBtn: $('mn-surprise-btn'),
+    mnMvBtn: $('mn-mv-btn'),
+    mnMvBadge: $('mn-mv-badge'),
+    mnSavedBtn: $('mn-saved-btn'),
+    mnSavedBadge: $('mn-saved-badge'),
     dropzone: $('dropzone'),
     toast: $('toast')
   }
@@ -240,6 +333,8 @@
     mvResPref: '720',
     autoSkip: true,
     shuffle: false,
+    isMobile: false,
+    drawerExpanded: false,
     reducedMotion: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
 
     filters: {
@@ -254,11 +349,13 @@
       only247: false,
       crossOnly: false,
       dayOnly: false,
-      pinnedOnly: false
+      pinnedOnly: false,
+      hasEpg: false
     },
 
     rawPayload: null,
     isCustomCatalog: false,
+    xTvg: [],
     cats: [],
     langs: [],
     provs: [''],
@@ -318,6 +415,24 @@
     mvDragSrc: -1,
     mvAddTargetSlot: -1,
 
+    // TV Guide & EPG
+    epgOpen: false,
+    epgTab: 'grid',
+    epgScope: 'all',
+    epgFocusCode: null,
+    epgBuilderScope: 'all',
+    epgQuery: '',
+    epgCat: '',
+    epgBrowserOnly: false,
+    epgPackQuery: '',
+    epgRows: [],
+    epgOriginSec: 0,
+    epgPxPerMin: 3.6,
+    epgLastRange: '',
+    epgHasScrolled: false,
+    activeProg: null,
+    activeReminder: null,
+
     // Omnisearch
     omniMode: 'global', // 'global' | 'mv'
     omniItems: [],
@@ -329,6 +444,8 @@
   }
 
   let globe = null
+  let epg = null
+  let hydrating = false
 
   // --- Utilities ---
   function esc(str) {
@@ -413,8 +530,8 @@
     } catch { showToast('Copy failed — check browser permissions') }
   }
 
-  function downloadFile(filename, content) {
-    const blob = new Blob([content], { type: 'audio/x-mpegurl;charset=utf-8' })
+  function downloadFile(filename, content, mime = 'audio/x-mpegurl;charset=utf-8') {
+    const blob = new Blob([content], { type: mime })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
@@ -446,7 +563,23 @@
 
   function exportM3u(streams, filename) {
     if (!streams.length) { showToast('No streams to export'); return }
-    downloadFile(filename, '#EXTM3U\r\n' + streams.map(streamToM3uEntry).join('\r\n') + '\r\n')
+    const codes = new Set()
+    for (const s of streams) { codes.add(s.host); codes.add(s.origin) }
+    const tvgUrls = new Set()
+    if (epg) {
+      for (const src of epg.getSources()) {
+        if (src.url && /^https?:\/\//i.test(src.url) && src.programs > 0 && (!src.cc || codes.has(src.cc))) {
+          tvgUrls.add(src.url)
+        }
+      }
+    }
+    if (!tvgUrls.size && state.xTvg.length) {
+      for (const [url, list] of state.xTvg) {
+        if (list.some(c => codes.has(c))) tvgUrls.add(url)
+      }
+    }
+    const header = tvgUrls.size ? `#EXTM3U x-tvg-url="${[...tvgUrls].join(',')}"` : '#EXTM3U'
+    downloadFile(filename, header + '\r\n' + streams.map(streamToM3uEntry).join('\r\n') + '\r\n')
     showToast(`Downloaded ${filename} (${fmtNum(streams.length)} ${streams.length === 1 ? 'stream' : 'streams'})`)
   }
 
@@ -718,6 +851,7 @@
       throw new Error('Requires a modern browser with DecompressionStream (Chrome 80+, Edge 80+, Firefox 113+, Safari 16.4+).')
     }
     const b64 = el.textContent.replace(/\s+/g, '')
+    if (!b64) return ''
     const bin = atob(b64)
     const bytes = new Uint8Array(bin.length)
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
@@ -840,6 +974,13 @@
     state.streamByUrl = byUrl
     state.mirrorsByKey = mirrors
 
+    hydrating = true
+    try {
+      if (epg) epg.bindStreams(list)
+    } finally {
+      hydrating = false
+    }
+
     populateFilterDropdowns()
     recomputeCounts(instantGlobe)
     syncPinnedUI()
@@ -897,6 +1038,7 @@
     if (f.only247 && s.not247) return false
     if (f.crossOnly && !s.cross) return false
     if (f.pinnedOnly && !state.pinnedSet.has(s.url)) return false
+    if (f.hasEpg && (!epg || !epg.hasGuide(s))) return false
     if (f.dayOnly && globe) {
       const info = countryInfo(state.mode === 'origin' ? s.origin : s.host)
       if (!globe.isDaytime(info.centroid)) return false
@@ -918,7 +1060,7 @@
       (f.region ? 1 : 0) + (f.category >= 0 ? 1 : 0) + (f.language >= 0 ? 1 : 0) +
       (f.provider >= 0 ? 1 : 0) + (f.quality > 0 ? 1 : 0) + (f.protocol !== 'any' ? 1 : 0) +
       (f.browserOnly ? 1 : 0) + (f.noGeo ? 1 : 0) + (f.only247 ? 1 : 0) +
-      (f.crossOnly ? 1 : 0) + (f.dayOnly ? 1 : 0) + (f.pinnedOnly ? 1 : 0)
+      (f.crossOnly ? 1 : 0) + (f.dayOnly ? 1 : 0) + (f.pinnedOnly ? 1 : 0) + (f.hasEpg ? 1 : 0)
     )
   }
 
@@ -999,6 +1141,8 @@
     syncP(dom.fDay, state.filters.dayOnly)
     syncP(dom.fPinned, state.filters.pinnedOnly)
     syncP(dom.dPinned, state.filters.pinnedOnly)
+    syncP(dom.fEpg, state.filters.hasEpg)
+    syncP(dom.dEpg, state.filters.hasEpg)
 
     if (globe) {
       globe.setCounts(counts, maxC, instant)
@@ -1046,11 +1190,13 @@
       topCats = [...st.catCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3)
         .map(([ci]) => state.cats[ci]?.[1]).filter(Boolean).join(' · ')
     }
+    const guideN = epg ? epg.getCountryGuideCount(code) : 0
     dom.tooltip.innerHTML =
       `<div class="tt-head">${info.flag ? `<span class="tt-flag">${info.flag}</span>` : ''}<span class="tt-name">${esc(info.name)}</span>` +
       `${time ? `<span class="tt-time">${icon ? icon + ' ' : ''}${esc(time)}</span>` : ''}</div>` +
       `<div class="tt-count">${total > 0 ? `<strong>${fmtNum(total)}</strong> ${total === 1 ? 'stream' : 'streams'}${split}` : '<span class="muted">No matching streams</span>'}</div>` +
-      (topCats ? `<div class="tt-cats">${esc(topCats)}</div>` : '')
+      (topCats ? `<div class="tt-cats">${esc(topCats)}</div>` : '') +
+      (guideN > 0 ? `<div class="tt-cats" style="color:var(--teal)">${fmtNum(guideN)} ${guideN === 1 ? 'stream' : 'streams'} with live guide</div>` : '')
     dom.tooltip.hidden = false
     const rect = dom.tooltip.getBoundingClientRect()
     const pad = 14
@@ -1087,7 +1233,14 @@
   function setDrawerOpen(open) {
     dom.app.setAttribute('data-drawer', open ? 'open' : 'closed')
     dom.drawer.setAttribute('aria-hidden', String(!open))
+    state.drawerExpanded = false
+    dom.drawer.classList.remove('is-expanded', 'is-dragging')
+    dom.drawer.style.transform = ''
+    if (state.isMobile && state.playing) {
+      dom.player.classList.toggle('is-minimized', open)
+    }
     if (globe) globe.setDrawerOpen(open)
+    syncMobileNavState()
   }
 
   function selectCountry(code, opts = {}) {
@@ -1098,7 +1251,7 @@
     state.drawerQuery = ''
     state.drawerCat = -1
     state.drawerProv = -1
-    if (!['quality', 'browser', 'live', 'name', 'feeds'].includes(state.drawerSort)) state.drawerSort = 'quality'
+    if (!['quality', 'airing', 'browser', 'live', 'name', 'feeds'].includes(state.drawerSort)) state.drawerSort = 'quality'
     dom.drawerSearch.value = ''
 
     const arcs = computeArcs(code)
@@ -1184,6 +1337,7 @@
       dom.drawerSort.hidden = false
       dom.drawerSort.innerHTML =
         '<option value="quality">Best quality</option>' +
+        '<option value="airing">Airing now</option>' +
         '<option value="browser">Browser-ready</option>' +
         '<option value="live">24/7 first</option>' +
         '<option value="feeds">Most feeds</option>' +
@@ -1231,6 +1385,7 @@
       dom.drawerSearch.placeholder = 'Filter saved…'
       dom.drawerSort.hidden = true
     }
+    renderDrawerEpgBar()
   }
 
   function refreshDrawerData() {
@@ -1288,7 +1443,14 @@
       // Always float pinned streams to the very top of their country list
       const pinRank = s => (state.pinnedSet.has(s.url) ? state.pinned.indexOf(s.url) : 999999)
       const feedCount = s => state.mirrorsByKey.get(s.mirrorKey)?.length || 1
-      if (state.drawerSort === 'quality') {
+      if (state.drawerSort === 'airing') {
+        const nowSec = Math.floor(Date.now() / 1000)
+        const airRank = s => {
+          if (!epg || !epg.hasGuide(s)) return 0
+          return epg.getNowNext(s, nowSec)?.now ? 2 : 1
+        }
+        rows.sort((a, b) => pinRank(a) - pinRank(b) || airRank(b) - airRank(a) || b.browserReady - a.browserReady || b.res - a.res || a.title.localeCompare(b.title))
+      } else if (state.drawerSort === 'quality') {
         rows.sort((a, b) => pinRank(a) - pinRank(b) || b.res - a.res || b.browserReady - a.browserReady || a.geo - b.geo || a.title.localeCompare(b.title))
       } else if (state.drawerSort === 'browser') {
         rows.sort((a, b) => pinRank(a) - pinRank(b) || b.browserReady - a.browserReady || a.geo - b.geo || b.res - a.res || a.title.localeCompare(b.title))
@@ -1327,7 +1489,7 @@
       state.drawerDiffs = computeDisambiguators(rows, true)
     }
 
-    const rowH = v === 'directory' ? ROW_H_COUNTRY : ROW_H_CHANNEL
+    const rowH = rowHeightFor(v)
     dom.drawerSpacer.style.height = `${state.drawerRows.length * rowH}px`
     state.lastRenderRange = ''
 
@@ -1402,19 +1564,25 @@
       (fmtTag ? `<span class="tag">${esc(fmtTag)}</span>` : '')
 
     const healthHtml = health ? `<span class="health-dot ${health === 'ok' ? 'is-ok' : 'is-fail'}" title="${health === 'ok' ? 'Played cleanly this session' : 'Failed to load this session'}"></span>` : ''
+    const nn = epg ? epg.getNowNext(s) : null
+    const epgNowHtml = nn?.now
+      ? `<span class="ch-epg-now" title="${esc(`On now: ${nn.now[2]} (${fmtTimeLocal(nn.now[0])}–${fmtTimeLocal(nn.now[1])})`)}">On now: ${esc(nn.now[2])}</span>`
+      : ''
+    const epgBarHtml = nn?.now ? `<div class="ch-epg-bar" style="width:${Math.max(2, Math.round(nn.progress * 100))}%"></div>` : ''
 
     return (
       `<div class="ch-row${isPlaying ? ' is-playing' : ''}${health === 'fail' ? ' is-dead' : ''}" data-row="${i}" role="button" tabindex="0" title="${esc(streamTooltip(s, diff))}">` +
       `<div class="ch-badge" style="--badge-bg:${bBg};--badge-fg:${bFg}" aria-hidden="true">${isPlaying ? '<span class="eq-bars"><i></i><i></i><i></i></span>' : esc(initials(s.title))}${healthHtml}</div>` +
       `<div class="ch-body">` +
       `<div class="ch-top">${isPin ? '<span class="ch-pin-mark" aria-hidden="true">●</span>' : ''}<span class="ch-name">${esc(s.title)}</span>${resLabel ? `<span class="${resCls}">${resLabel}</span>` : ''}${crossTag}${mirrorsLen > 1 ? `<span class="tag" title="${mirrorsLen} streams available for this channel">×${mirrorsLen}</span>` : ''}</div>` +
-      `<div class="ch-sub">${diffHtml}<span class="ch-sub-text">${esc(metaParts.join(' · ') || (diff ? '' : 'Live stream'))}</span>${flagsHtml}</div>` +
+      `<div class="ch-sub">${diffHtml}${epgNowHtml}<span class="ch-sub-text">${esc(epgNowHtml ? (metaParts[0] || '') : (metaParts.join(' · ') || (diff ? '' : 'Live stream')))}</span>${flagsHtml}</div>` +
       `</div>` +
       `<div class="ch-actions">` +
       `<button class="ch-act${inMv ? ' is-in-mv' : ''}" type="button" data-act="mv" data-row="${i}" title="${inMv ? 'In Multi-View — click to open' : 'Add to Multi-View'}" aria-label="Add to Multi-View"><svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="7.5" height="6.5" rx="1.2"/><rect x="13.5" y="4" width="7.5" height="6.5" rx="1.2"/><rect x="3" y="13.5" width="7.5" height="6.5" rx="1.2"/><path d="${inMv ? 'm14.5 16.8 1.8 1.8 3.6-3.6' : 'M17.25 14v5.5M14.5 16.75H20'}" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` +
       `<button class="ch-act${isPin ? ' is-pin' : ''}" type="button" data-act="pin" data-row="${i}" title="${isPin ? 'Unpin stream' : 'Pin stream (float to top & quick-dial)'}" aria-label="${isPin ? 'Unpin' : 'Pin'}" aria-pressed="${isPin}"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1v3.76Z" stroke-linejoin="round"/></svg></button>` +
       `<button class="ch-act${isFav ? ' is-fav' : ''}" type="button" data-act="fav" data-row="${i}" title="${isFav ? 'Remove favorite' : 'Favorite'}" aria-label="${isFav ? 'Remove favorite' : 'Favorite'}" aria-pressed="${isFav}"><svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3.4 2.65 5.38 5.93.86-4.29 4.18 1.01 5.9L12 16.93l-5.3 2.79 1.01-5.9-4.29-4.18 5.93-.86L12 3.4Z" stroke-linejoin="round"/></svg></button>` +
       `</div>` +
+      epgBarHtml +
       `</div>`
     )
   }
@@ -1438,12 +1606,12 @@
   function renderVisibleRows(force = false) {
     const v = state.drawerView
     if (!v || !state.drawerRows.length) return
-    const rowH = v === 'directory' ? ROW_H_COUNTRY : ROW_H_CHANNEL
+    const rowH = rowHeightFor(v)
     const scrollTop = dom.drawerListWrap.scrollTop
     const viewH = dom.drawerListWrap.clientHeight || 520
     const start = Math.max(0, Math.floor(scrollTop / rowH) - OVERSCAN)
     const end = Math.min(state.drawerRows.length, Math.ceil((scrollTop + viewH) / rowH) + OVERSCAN)
-    const key = `${v}:${start}:${end}:${state.playing?.idx ?? -1}`
+    const key = `${v}:${rowH}:${start}:${end}:${state.playing?.idx ?? -1}`
     if (!force && key === state.lastRenderRange) return
     state.lastRenderRange = key
 
@@ -1465,6 +1633,8 @@
     const totalSaved = state.pinned.length + state.favs.size
     dom.savedBadge.textContent = String(totalSaved)
     dom.savedBadge.hidden = totalSaved === 0
+    dom.mnSavedBadge.textContent = String(totalSaved)
+    dom.mnSavedBadge.hidden = totalSaved === 0
 
     if (pinnedStreams.length && !state.mvOpen) {
       dom.pinnedDock.hidden = false
@@ -1498,6 +1668,9 @@
     syncPinnedUI()
     if (state.filters.pinnedOnly) recomputeCounts()
     else if (state.drawerView === 'country' || state.drawerView === 'saved') refreshDrawerData()
+    if (state.epgOpen && state.epgTab === 'grid') renderEpgGrid(false)
+    else if (state.epgOpen && state.epgTab === 'sources') updateEpgBuilder()
+    if (!dom.progModal.hidden && state.activeProg) syncProgModalButtons()
   }
 
   function toggleFavorite(s) {
@@ -1820,6 +1993,7 @@
 
     const h = countryInfo(s.host)
     const o = countryInfo(s.origin)
+    if (state.isMobile && state.drawerView) closeDrawer()
     dom.app.setAttribute('data-player', 'open')
     dom.player.hidden = false
     dom.player.classList.remove('is-minimized')
@@ -1835,6 +2009,9 @@
     dom.pShuffle.setAttribute('aria-pressed', String(state.shuffle))
     populatePlayerLevelSelect([])
     updateMirrorBar(s)
+    dom.pEpgSched.hidden = true
+    dom.pEpgToggle.setAttribute('aria-expanded', 'false')
+    updatePlayerEpg()
     if (!dom.pInfoPanel.hidden) renderInfoPanel(s)
     syncPinnedUI()
     renderVisibleRows(true)
@@ -1990,6 +2167,9 @@
     dom.player.classList.remove('is-theater', 'is-minimized')
     dom.mirrorPopover.hidden = true
     dom.pInfoPanel.hidden = true
+    dom.playerEpg.hidden = true
+    dom.pEpgSched.hidden = true
+    dom.pEpgToggle.setAttribute('aria-expanded', 'false')
     syncPinnedUI()
     renderVisibleRows(true)
     if (globe) globe.setPlaying(null)
@@ -2106,6 +2286,8 @@
   function updateMvBadge() {
     dom.mvBadge.textContent = String(state.mvUrls.length)
     dom.mvBadge.hidden = state.mvUrls.length === 0
+    dom.mnMvBadge.textContent = String(state.mvUrls.length)
+    dom.mnMvBadge.hidden = state.mvUrls.length === 0
     const slots = LAYOUT_SLOTS[state.mvLayout] || 4
     dom.mvCountLabel.textContent = `${state.mvUrls.length} / ${slots}`
     for (const btn of dom.mvLayoutGroup.querySelectorAll('.seg-btn')) {
@@ -2152,14 +2334,16 @@
 
   function openMultiView() {
     closePopovers()
+    if (state.epgOpen) closeEpg()
     if (state.mvOpen) return
     state.mvOpen = true
-    if (globe) globe.setPaused(true)
+    syncGlobePaused()
     if (state.playing && !dom.video.paused) dom.video.pause()
     dom.mvOverlay.hidden = false
     dom.mvQuality.value = state.mvResPref
     updateMvBadge()
     syncPinnedUI()
+    syncMobileNavState()
     renderMultiViewGrid()
   }
 
@@ -2169,8 +2353,9 @@
     destroyMvTiles()
     dom.mvGrid.innerHTML = ''
     dom.mvOverlay.hidden = true
-    if (globe) globe.setPaused(false)
+    syncGlobePaused()
     syncPinnedUI()
+    syncMobileNavState()
   }
 
   function setMvAudio(slotIdx) {
@@ -2293,7 +2478,7 @@
         `<video class="mv-video" playsinline autoplay muted></video>` +
         `<div class="mv-msg" hidden></div>` +
         `<div class="mv-hud">` +
-        `<div class="mv-hud-left"><span class="mv-slot-num">${i + 1}</span><span>${h.flag || ''}</span><span class="mv-tile-name" title="${esc(s.title)}">${esc(s.title)}</span><span class="tag mv-stat"></span></div>` +
+        `<div class="mv-hud-left"><span class="mv-slot-num">${i + 1}</span><span>${h.flag || ''}</span><span class="mv-tile-titles"><span class="mv-tile-name" title="${esc(s.title)}">${esc(s.title)}</span>${(() => { const nn = epg ? epg.getNowNext(s) : null; return `<span class="mv-tile-prog"${nn?.now ? ` title="${esc(nn.now[2])}"` : ' hidden'}>${nn?.now ? esc(nn.now[2]) : ''}</span>` })()}</span><span class="tag mv-stat"></span></div>` +
         `<div class="mv-hud-btns">` +
         `<button class="mv-ib" type="button" data-mact="audio" title="Solo audio (key ${i + 1})"></button>` +
         (mirrors.length > 1 ? `<button class="mv-ib" type="button" data-mact="mirror" title="Cycle feed (${mirrors.length} available)"><svg viewBox="0 0 24 24" width="12.5" height="12.5" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 2l4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : '') +
@@ -2384,11 +2569,15 @@
 
   // --- Omnisearch Command Palette (Ctrl/Cmd+K) ---
   function getCommands() {
-    return [
+    const epgSt = epg ? epg.getStats() : null
+    const cmds = [
       { id: 'surprise', icon: '✦', name: 'Surprise me — random live channel', meta: 'Pick a random stream and fly there', kbd: 'S', run: surpriseChannel },
       { id: 'wander', icon: '◎', name: 'Fly somewhere random', meta: 'Jump to a random active country', kbd: 'W', run: wanderRandomCountry },
       { id: 'shuffle', icon: '⇄', name: state.shuffle ? 'Turn shuffle off' : 'Start shuffled surfing', meta: 'Shuffle matching streams with auto-skip', kbd: 'H', run: () => setShuffle(!state.shuffle, null, true) },
+      { id: 'epg', icon: '▤', name: state.epgOpen ? 'Close TV Guide / EPG' : 'Open TV Guide / EPG', meta: epgSt && epgSt.channels > 0 ? `${fmtNum(epgSt.channels)} channels · ${fmtNum(epgSt.programs)} shows loaded` : 'Browse schedules or load iptv-org/epg guides', kbd: 'E', run: () => (state.epgOpen ? closeEpg() : openEpg()) },
       { id: 'mv', icon: '⊞', name: state.mvOpen ? 'Close Multi-View studio' : 'Open Multi-View studio', meta: 'Watch up to 6 live streams side by side', kbd: 'M', run: () => (state.mvOpen ? closeMultiView() : openMultiView()) },
+      { id: 'epg-src', icon: '▤', name: 'Manage EPG sources', meta: 'Instant i.mjh.nz packs, XMLTV import & iptv-org/epg', kbd: '', run: () => openEpg('sources') },
+      { id: 'epg-xml', icon: '↓', name: 'Export channels.xml for iptv-org/epg', meta: state.selectedCode ? `Mapped channels for ${countryInfo(state.selectedCode).name}` : 'All mapped channels across 160 sites', kbd: '', run: () => { state.epgFocusCode = state.selectedCode; state.epgBuilderScope = state.selectedCode ? 'country' : 'all'; downloadChannelsXml() } },
       { id: 'mv-news', icon: '⊞', name: 'Multi-View: Global News Desk', meta: '4 live news channels from 4 countries', kbd: '', run: () => applyMvPreset('news') },
       { id: 'mv-world', icon: '⊞', name: 'Multi-View: Around the World', meta: '4 live streams across 4 continents', kbd: '', run: () => applyMvPreset('world') },
       { id: 'dir', icon: '☰', name: 'Browse all countries', meta: `${state.activeCountries} active countries ranked by stream count`, kbd: '', run: openDirectory },
@@ -2403,17 +2592,31 @@
       { id: 'reset-f', icon: '×', name: 'Reset all filters', meta: `Show all ${fmtNum(state.streams.length)} streams`, kbd: '', run: () => { resetFilters(); showToast('Cleared all filters') } },
       { id: 'keys', icon: '?', name: 'Keyboard shortcuts', meta: 'View all hotkeys', kbd: '?', run: () => { dom.keysModal.hidden = false } }
     ]
+    if (state.selectedCode && epg) {
+      const info = countryInfo(state.selectedCode)
+      const packs = epg.getInstantPacksForCountry(state.selectedCode, true)
+      cmds.splice(5, 0, {
+        id: 'epg-load-cc',
+        icon: '▤',
+        name: `Load guide for ${info.name}`,
+        meta: packs.length ? `Fetch instant CORS-free EPG (${packs.length} ${packs.length === 1 ? 'pack' : 'packs'})` : 'Open iptv-org/epg sources for this country',
+        kbd: '',
+        run: () => (packs.length ? loadCountryPacks(state.selectedCode) : openEpg('sources', { code: state.selectedCode, builderScope: 'country' }))
+      })
+    }
+    return cmds
   }
 
   function openOmnisearch(mode = 'global', initial = '') {
     closePopovers()
     dom.keysModal.hidden = true
+    dom.progModal.hidden = true
     state.omniMode = mode
     state.omniExpandLimit = 32
     dom.omniModeTag.hidden = mode !== 'mv'
     dom.omniInput.placeholder = mode === 'mv'
-      ? 'Search a channel to add to Multi-View (e.g. bbc, jp news, france 24)…'
-      : 'Search countries, channels (e.g. uk news), or type > for commands…'
+      ? 'Search a channel or show to add to Multi-View…'
+      : 'Search countries, channels, live shows, or > commands…'
     dom.omniInput.value = initial
     dom.omniModal.hidden = false
     renderOmnisearch()
@@ -2495,6 +2698,15 @@
       starts.sort(sortS)
       rest.sort(sortS)
       const combined = [...exact, ...starts, ...rest]
+
+      // EPG live & upcoming programmes
+      const pHits = epg ? epg.searchPrograms(tokens, Math.floor(Date.now() / 1000), 12) : []
+      const progSec = pHits.length ? { label: 'On Air Now & Upcoming', items: pHits.slice(0, exact.length ? 8 : 6).map(h => ({ type: 'prog', s: h.s, p: h.p, isLive: h.isLive })) } : null
+      if (progSec && !exact.length) {
+        if (combined.length === 0) progSec.items = pHits.map(h => ({ type: 'prog', s: h.s, p: h.p, isLive: h.isLive }))
+        sections.push(progSec)
+      }
+
       const shown = combined.slice(0, state.omniExpandLimit)
       if (shown.length) {
         const diffs = computeDisambiguators(shown, true)
@@ -2504,6 +2716,8 @@
         }
         sections.push({ label: `Channels (${fmtNum(totalCh)})`, items: chItems })
       }
+
+      if (progSec && exact.length) sections.push(progSec)
 
       // Filter shortcuts (categories, languages, providers)
       if (!isMv) {
@@ -2540,12 +2754,25 @@
           const time = localTimeFor(it.info.tz)
           const icon = globe ? globe.dayIcon(it.info.centroid) : ''
           html += `<div class="omni-item${act}" data-oi="${idx}" role="option"><span class="omni-lead">${it.info.flag || '🏳️'}</span><span class="omni-main"><span class="omni-name"><span class="omni-name-t">${esc(it.info.name)}</span></span><span class="omni-meta">${it.code}${time ? ` · ${icon ? icon + ' ' : ''}${esc(time)}` : ''}</span></span><span class="omni-right">${fmtNum(it.count)}</span></div>`
+        } else if (it.type === 'prog') {
+          const s = it.s
+          const p = it.p
+          const h = countryInfo(s.host)
+          const badge = it.isLive ? '<span class="tag tag-teal">LIVE</span>' : `<span class="tag">${fmtTimeLocal(p[0])}</span>`
+          const meta = `${s.title} · ${fmtTimeLocal(p[0])}–${fmtTimeLocal(p[1])}${p[5] ? ` · ${p[5]}` : ''}`
+          html +=
+            `<div class="omni-item${act}" data-oi="${idx}" role="option">` +
+            `<span class="omni-lead">${h.flag || '📺'}</span>` +
+            `<span class="omni-main"><span class="omni-name"><span class="omni-name-t">${esc(p[2])}</span>${badge}</span><span class="omni-meta">${esc(meta)}</span></span>` +
+            `<span class="omni-right">${isMv ? '<span class="omni-mini-btn">+ Add</span>' : `<button class="omni-mini-btn" type="button" data-oact="pinfo" data-oi="${idx}" title="Programme details">Info</button><span class="omni-mini-btn">Tune</span>`}</span>` +
+            `</div>`
         } else if (it.type === 'stream') {
           const s = it.s
           const h = countryInfo(s.host)
           const res = s.res >= 2160 ? '4K' : s.res ? `${s.res}p` : ''
           const diffTag = it.diff ? `<span class="tag tag-diff">${esc(it.diff.short)}</span>` : ''
-          const sub = [h.name, s.catNames[0], s.provRaw ? s.provLabel : ''].filter(Boolean).join(' · ')
+          const nn = epg ? epg.getNowNext(s) : null
+          const sub = [h.name, nn?.now ? `On now: ${nn.now[2]}` : s.catNames[0], s.provRaw ? s.provLabel : ''].filter(Boolean).join(' · ')
           html +=
             `<div class="omni-item${act}" data-oi="${idx}" role="option">` +
             `<span class="omni-lead">${h.flag || '📺'}</span>` +
@@ -2562,7 +2789,7 @@
 
     state.omniItems = flat
     state.omniActiveIdx = flat.length ? 0 : -1
-    dom.omniBody.innerHTML = html || '<div class="omni-empty">No matching countries, channels, or commands</div>'
+    dom.omniBody.innerHTML = html || '<div class="omni-empty">No matching countries, channels, shows, or commands</div>'
     dom.omniStatus.textContent = tokens.length ? `${flat.length} shown` : `${fmtNum(state.matchingTotal)} streams ready`
   }
 
@@ -2574,7 +2801,12 @@
       renderOmnisearch()
       return
     }
-    if (it.type === 'stream' && (subAct === 'mv' || state.omniMode === 'mv')) {
+    if (it.type === 'prog' && subAct === 'pinfo') {
+      closeOmnisearch()
+      openProgModal(it.s, it.p)
+      return
+    }
+    if ((it.type === 'stream' || it.type === 'prog') && (subAct === 'mv' || state.omniMode === 'mv')) {
       addToMultiView(it.s, false)
       if (state.omniMode === 'mv') closeOmnisearch()
       else renderOmnisearch()
@@ -2586,13 +2818,19 @@
       return
     }
     closeOmnisearch()
-    if (it.type === 'cmd') it.cmd.run()
-    else if (it.type === 'country') selectCountry(it.code)
-    else if (it.type === 'stream') {
+    if (it.type === 'cmd') {
+      if (!it.cmd.id.startsWith('epg') && state.epgOpen) closeEpg()
+      it.cmd.run()
+    } else if (it.type === 'country') {
+      if (state.epgOpen) closeEpg()
+      selectCountry(it.code)
+    } else if (it.type === 'stream' || it.type === 'prog') {
+      if (state.epgOpen) closeEpg()
       const target = state.mode === 'origin' ? it.s.origin : it.s.host
       selectCountry(target)
       playStream(it.s, state.drawerRows.length ? state.drawerRows : [it.s])
     } else if (it.type === 'filter') {
+      if (state.epgOpen) closeEpg()
       state.filters[it.kind] = it.val
       if (it.kind === 'category') dom.fCategory.value = String(it.val)
       if (it.kind === 'language') dom.fLanguage.value = String(it.val)
@@ -2600,6 +2838,742 @@
       recomputeCounts()
       showToast(it.label)
     }
+  }
+
+  // --- TV Guide & EPG ---
+  const EPG_SPAN_MIN = 25 * 60
+  const STARTER_PACKS = [
+    'SamsungTVPlus/us', 'PlutoTV/us', 'PBS/all',
+    'SamsungTVPlus/gb', 'PlutoTV/gb', 'au/Sydney/epg',
+    'SamsungTVPlus/de', 'PlutoTV/fr', 'nz/epg', 'DStv/za'
+  ]
+  const BELL_SVG = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+
+  function syncGlobePaused() {
+    if (globe) globe.setPaused(document.hidden || state.mvOpen || state.epgOpen)
+  }
+
+  function fmtTimeLocal(sec) {
+    const d = new Date(sec * 1000)
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  }
+
+  function fmtDayTimeLocal(sec) {
+    const d = new Date(sec * 1000)
+    const now = new Date()
+    const t = fmtTimeLocal(sec)
+    if (d.getDate() === now.getDate() && d.getMonth() === now.getMonth()) return t
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+    return `${days[d.getDay()]} ${t}`
+  }
+
+  function fmtDurMin(startSec, stopSec) {
+    const m = Math.max(1, Math.round((stopSec - startSec) / 60))
+    if (m < 60) return `${m}m`
+    const h = Math.floor(m / 60)
+    const r = m % 60
+    return r ? `${h}h ${r}m` : `${h}h`
+  }
+
+  function onEpgChange() {
+    if (!epg) return
+    const st = epg.getStats()
+    const badgeTxt = st.loading > 0 ? '…' : fmtCompact(st.channels)
+    const badgeHidden = st.channels === 0 && st.loading === 0
+    const badgeTeal = st.channels > 0 && st.loading === 0
+    dom.epgBadge.textContent = badgeTxt
+    dom.epgBadge.hidden = badgeHidden
+    dom.epgBadge.classList.toggle('badge-teal', badgeTeal)
+    dom.mnEpgBadge.textContent = badgeTxt
+    dom.mnEpgBadge.hidden = badgeHidden
+    dom.mnEpgBadge.classList.toggle('badge-teal', badgeTeal)
+    dom.epgBtn.title = st.channels > 0
+      ? `Open TV Guide / EPG (E) — ${fmtNum(st.channels)} channels · ${fmtNum(st.programs)} programmes`
+      : 'Open TV Guide / EPG (E)'
+    dom.epgStatsLabel.textContent = st.channels > 0
+      ? `${fmtNum(st.channels)} channels · ${fmtNum(st.programs)} programmes · ${st.sources} ${st.sources === 1 ? 'source' : 'sources'}`
+      : `${fmtNum(st.mappedTotal)} mapped in iptv-org/epg (${st.sitesTotal} sites)`
+
+    const gridTabBtn = dom.epgTabGroup.querySelector('[data-etab="grid"]')
+    if (gridTabBtn) gridTabBtn.textContent = st.channels > 0 ? `Schedule Grid (${fmtCompact(st.channels)})` : 'Schedule Grid'
+
+    if (!hydrating) {
+      if (state.filters.hasEpg) {
+        recomputeCounts()
+      } else if (state.drawerView === 'country') {
+        renderDrawerEpgBar()
+        if (state.drawerSort === 'airing') refreshDrawerData()
+        else renderVisibleRows(true)
+      } else if (state.drawerView === 'saved') {
+        renderVisibleRows(true)
+      }
+    }
+    updatePlayerEpg()
+    if (state.mvOpen) updateMvEpg()
+    if (state.epgOpen) {
+      if (state.epgTab === 'grid') renderEpgGrid(false)
+      else renderEpgSources()
+    }
+    if (!dom.progModal.hidden && state.activeProg) syncProgModalButtons()
+  }
+
+  function renderDrawerEpgBar() {
+    if (state.drawerView !== 'country' || !epg || !state.selectedCode) {
+      dom.drawerEpgBar.hidden = true
+      return
+    }
+    const code = state.selectedCode
+    const loadedN = epg.getCountryGuideCount(code)
+    const primary = epg.getInstantPacksForCountry(code, true)
+    const allPacks = epg.getInstantPacksForCountry(code, false)
+    const anyLoading = allPacks.some(p => p.loading)
+    const unloadedPrimary = primary.filter(p => !p.loaded && !p.loading)
+
+    if (loadedN > 0) {
+      const moreHtml = anyLoading
+        ? '<button class="chip-btn" type="button" disabled>Loading…</button>'
+        : unloadedPrimary.length
+          ? '<button class="chip-btn" type="button" data-deact="load">Load more</button>'
+          : ''
+      dom.drawerEpgBar.innerHTML =
+        `<span class="drawer-epg-bar-text"><strong style="color:var(--teal)">${fmtNum(loadedN)}</strong> ${loadedN === 1 ? 'stream' : 'streams'} with live guide</span>` +
+        `<span class="drawer-epg-bar-acts"><button class="chip-btn" type="button" data-deact="grid">Open grid</button>${moreHtml}</span>`
+      dom.drawerEpgBar.hidden = false
+      return
+    }
+
+    if (primary.length > 0) {
+      const names = primary.slice(0, 2).map(p => p.label.split(' · ')[0]).join(', ')
+      const extra = primary.length > 2 ? ` +${primary.length - 2}` : ''
+      dom.drawerEpgBar.innerHTML =
+        `<span class="drawer-epg-bar-text" title="Fetch CORS-free XMLTV from i.mjh.nz">Live guide available (${esc(names)}${extra})</span>` +
+        `<span class="drawer-epg-bar-acts"><button class="chip-btn" type="button" data-deact="load"${anyLoading ? ' disabled' : ''}>${anyLoading ? 'Loading…' : 'Load guide'}</button></span>`
+      dom.drawerEpgBar.hidden = false
+      return
+    }
+
+    const sites = epg.getCountrySites(code)
+    const esTags = epg.getEpgShareTagsForCountry(code)
+    if (sites.length > 0 || esTags.length > 0) {
+      const mappedCnt = sites.reduce((a, b) => a + b.n, 0)
+      const label = mappedCnt > 0
+        ? `${fmtNum(mappedCnt)} mapped in iptv-org/epg (${sites.length} ${sites.length === 1 ? 'site' : 'sites'})`
+        : `Guide available via epgshare01 (${esc(esTags.slice(0, 2).join(', '))})`
+      dom.drawerEpgBar.innerHTML =
+        `<span class="drawer-epg-bar-text" title="${esc(label)}">${esc(label)}</span>` +
+        `<span class="drawer-epg-bar-acts"><button class="chip-btn" type="button" data-deact="sources">Get guide</button></span>`
+      dom.drawerEpgBar.hidden = false
+      return
+    }
+
+    dom.drawerEpgBar.hidden = true
+  }
+
+  function updatePlayerEpg() {
+    const s = state.playing
+    if (!s || !epg) { dom.playerEpg.hidden = true; return }
+    const nowSec = Math.floor(Date.now() / 1000)
+    const nn = epg.getNowNext(s, nowSec)
+    if (!nn) { dom.playerEpg.hidden = true; return }
+
+    dom.playerEpg.hidden = false
+    if (nn.now) {
+      dom.pEpgNow.textContent = nn.now[2]
+      dom.pEpgNow.title = nn.now[2]
+      const ep = nn.now[6] || ''
+      dom.pEpgEp.textContent = ep
+      dom.pEpgEp.hidden = !ep
+      dom.pEpgNext.textContent = nn.next ? `Up next: ${fmtTimeLocal(nn.next[0])} ${nn.next[2]}` : (nn.now[5] || 'End of loaded schedule')
+      dom.pEpgTime.textContent = `${fmtTimeLocal(nn.now[0])}–${fmtTimeLocal(nn.now[1])} · ${nn.remMin}m`
+      dom.pEpgBar.style.width = `${Math.round(nn.progress * 100)}%`
+    } else if (nn.next) {
+      dom.pEpgNow.textContent = `Next: ${nn.next[2]}`
+      dom.pEpgNow.title = nn.next[2]
+      dom.pEpgEp.hidden = true
+      dom.pEpgNext.textContent = `Starts at ${fmtDayTimeLocal(nn.next[0])}`
+      dom.pEpgTime.textContent = fmtDurMin(nn.next[0], nn.next[1])
+      dom.pEpgBar.style.width = '0%'
+    }
+
+    if (!dom.pEpgSched.hidden && nn.list?.length) {
+      const upcoming = []
+      for (let i = 0; i < nn.list.length; i++) {
+        if (nn.list[i][1] <= nowSec) continue
+        upcoming.push(i)
+        if (upcoming.length >= 14) break
+      }
+      dom.pEpgSched.innerHTML = upcoming.map(idx => {
+        const p = nn.list[idx]
+        const isNow = p[0] <= nowSec && p[1] > nowSec
+        const rem = !isNow && epg.isReminded(s.url, p[0])
+        return (
+          `<div class="ps-row${isNow ? ' is-now' : ''}" data-ps-idx="${idx}" role="button" tabindex="0">` +
+          `<span class="ps-t">${isNow ? 'NOW' : fmtTimeLocal(p[0])}</span>` +
+          `<span class="ps-title" title="${esc(p[2])}">${esc(p[2])}${p[6] ? ` <span class="muted">${esc(p[6])}</span>` : ''}</span>` +
+          (!isNow ? `<button class="ps-rem${rem ? ' is-on' : ''}" type="button" data-ps-rem="${idx}" title="${rem ? 'Remove reminder' : 'Remind me'}" aria-label="${rem ? 'Remove reminder' : 'Remind me'}">${BELL_SVG}</button>` : '') +
+          `</div>`
+        )
+      }).join('')
+    }
+  }
+
+  function updateMvEpg() {
+    if (!epg || !state.mvTiles.length) return
+    const nowSec = Math.floor(Date.now() / 1000)
+    for (const t of state.mvTiles) {
+      const el = t.el?.querySelector('.mv-tile-prog')
+      if (!el) continue
+      const nn = epg.getNowNext(t.stream, nowSec)
+      if (nn?.now) {
+        el.textContent = nn.now[2]
+        el.title = `${nn.now[2]} (${fmtTimeLocal(nn.now[0])}–${fmtTimeLocal(nn.now[1])})`
+        el.hidden = false
+      } else {
+        el.textContent = ''
+        el.hidden = true
+      }
+    }
+  }
+
+  function openEpg(tab = null, opts = {}) {
+    closePopovers()
+    if (state.mvOpen) closeMultiView()
+    if (opts.code !== undefined) state.epgFocusCode = opts.code
+    else state.epgFocusCode = state.selectedCode || null
+    if (opts.scope) state.epgScope = opts.scope
+    else if (state.epgScope === 'country' && !state.epgFocusCode) state.epgScope = 'all'
+    if (opts.builderScope) state.epgBuilderScope = opts.builderScope
+    else state.epgBuilderScope = state.epgFocusCode ? 'country' : 'all'
+
+    const st = epg ? epg.getStats() : { channels: 0 }
+    const targetTab = tab || (st.channels === 0 ? 'sources' : 'grid')
+    state.epgOpen = true
+    dom.epgOverlay.hidden = false
+    syncGlobePaused()
+    syncMobileNavState()
+    dom.epgClock.textContent = `${fmtTimeLocal(Math.floor(Date.now() / 1000))} local`
+    dom.epgUrlMsg.hidden = true
+    setEpgTab(targetTab, true)
+  }
+
+  function closeEpg() {
+    if (!state.epgOpen) return
+    state.epgOpen = false
+    dom.epgOverlay.hidden = true
+    closeProgModal()
+    syncGlobePaused()
+    syncMobileNavState()
+  }
+
+  function setEpgTab(tab, isInitial = false) {
+    state.epgTab = tab === 'sources' ? 'sources' : 'grid'
+    for (const b of dom.epgTabGroup.querySelectorAll('[data-etab]')) {
+      const on = b.dataset.etab === state.epgTab
+      b.classList.toggle('is-active', on)
+      b.setAttribute('aria-selected', String(on))
+    }
+    dom.epgGridView.hidden = state.epgTab !== 'grid'
+    dom.epgSourcesView.hidden = state.epgTab !== 'sources'
+    if (state.epgTab === 'grid') {
+      renderEpgGrid(isInitial || !state.epgHasScrolled)
+    } else {
+      renderEpgSources()
+    }
+  }
+
+  function updateEpgNowLine() {
+    const nowSec = Math.floor(Date.now() / 1000)
+    const x = Math.round(((nowSec - state.epgOriginSec) / 60) * state.epgPxPerMin)
+    dom.epgNowLine.dataset.x = String(x)
+    dom.epgNowLine.style.left = `calc(var(--ch-w) + ${x}px)`
+    dom.epgNowLine.hidden = x < Math.max(0, dom.epgScroll.scrollLeft) || x > EPG_SPAN_MIN * state.epgPxPerMin
+  }
+
+  function jumpEpgNow(smooth = false) {
+    const nowSec = Math.floor(Date.now() / 1000)
+    const x = Math.max(0, ((nowSec - state.epgOriginSec) / 60 - 25) * state.epgPxPerMin)
+    state.epgHasScrolled = true
+    if (smooth) dom.epgScroll.scrollTo({ left: x, behavior: 'smooth' })
+    else { dom.epgScroll.scrollLeft = x; syncEpgCellLabels() }
+  }
+
+  function renderEpgGrid(scrollToNow = false) {
+    if (!epg) return
+    const nowSec = Math.floor(Date.now() / 1000)
+    const originSec = Math.floor(nowSec / 3600) * 3600 - 3600
+    const endSec = originSec + EPG_SPAN_MIN * 60
+    const originChanged = originSec !== state.epgOriginSec
+    state.epgOriginSec = originSec
+
+    const focusCode = state.epgFocusCode || state.selectedCode
+    if (focusCode) {
+      const info = countryInfo(focusCode)
+      dom.epgScopeCountry.textContent = `${info.flag ? info.flag + ' ' : ''}${info.name}`
+      dom.epgScopeCountry.hidden = false
+    } else {
+      dom.epgScopeCountry.hidden = true
+      if (state.epgScope === 'country') state.epgScope = 'all'
+    }
+    for (const b of dom.epgScopeGroup.querySelectorAll('[data-escope]')) {
+      b.classList.toggle('is-active', b.dataset.escope === state.epgScope)
+    }
+    dom.epgBrowserOnly.setAttribute('aria-pressed', String(state.epgBrowserOnly))
+
+    const st = epg.getStats()
+    if (st.channels === 0) {
+      state.epgRows = []
+      dom.epgCanvas.hidden = true
+      dom.epgGridEmpty.hidden = false
+      dom.epgEmptyTitle.textContent = 'No TV guide loaded yet'
+      dom.epgEmptyCopy.innerHTML = 'Load an instant CORS-free pack, drop a <code>guide.xml.gz</code> from <code>iptv-org/epg</code>, or export a custom <code>channels.xml</code>.'
+      dom.epgEmptyBtn.textContent = 'Open EPG Sources'
+      return
+    }
+
+    // Deduplicate scheduled streams by schedule key (filtering by scope first)
+    const repByKey = new Map()
+    const listByKey = new Map()
+    for (const sIdx of epg.getScheduledStreamIdxs()) {
+      const s = state.streams[sIdx]
+      if (!s) continue
+      if (state.epgScope === 'country' && focusCode && s.host !== focusCode && s.origin !== focusCode) continue
+      if (state.epgScope === 'saved' && !state.pinnedSet.has(s.url) && !state.favs.has(s.url)) continue
+      if (state.epgBrowserOnly && !s.browserReady) continue
+      const nn = epg.getNowNext(s, nowSec)
+      if (!nn || !nn.key || !nn.list?.length) continue
+      const prev = repByKey.get(nn.key)
+      const rank = x => (state.pinnedSet.has(x.url) ? 1000000 : 0) + (x.browserReady ? 10000 : 0) + x.res
+      if (!prev || rank(s) > rank(prev)) {
+        repByKey.set(nn.key, s)
+        listByKey.set(nn.key, nn.list)
+      }
+    }
+
+    // Populate category dropdown from scoped channels
+    const catCounts = new Map()
+    for (const s of repByKey.values()) {
+      for (const ci of s.catIds) catCounts.set(ci, (catCounts.get(ci) || 0) + 1)
+    }
+    const prevCat = state.epgCat
+    const catOpts = ['<option value="">All categories</option>']
+    for (const [ci, n] of [...catCounts.entries()].sort((a, b) => b[1] - a[1])) {
+      const nm = state.cats[ci]?.[1]
+      if (nm) catOpts.push(`<option value="${ci}">${esc(nm)} (${n})</option>`)
+    }
+    dom.epgCat.innerHTML = catOpts.join('')
+    if (prevCat && catCounts.has(Number(prevCat))) dom.epgCat.value = prevCat
+    else { state.epgCat = ''; dom.epgCat.value = '' }
+
+    const catFilter = state.epgCat !== '' ? Number(state.epgCat) : -1
+    const tokens = state.epgQuery.trim().toLowerCase().split(/\s+/).filter(Boolean)
+    const rows = []
+    for (const [key, s] of repByKey.entries()) {
+      if (catFilter >= 0 && !(s.catMask & (1 << catFilter))) continue
+      const fullList = listByKey.get(key)
+      const winList = []
+      const matchStarts = tokens.length ? new Set() : null
+      let liveMatch = false
+      for (let i = 0; i < fullList.length; i++) {
+        const p = fullList[i]
+        if (p[1] <= originSec) continue
+        if (p[0] >= endSec) break
+        winList.push(p)
+        if (tokens.length) {
+          const hay = `${p[2]} ${p[3] || ''} ${p[5] || ''} ${p[4] || ''}`.toLowerCase()
+          if (matchesTokens(hay, tokens)) {
+            matchStarts.add(p[0])
+            if (p[0] <= nowSec && p[1] > nowSec) liveMatch = true
+          }
+        }
+      }
+      if (!winList.length) continue
+      if (tokens.length && !matchStarts.size && !matchesTokens(s.search, tokens)) continue
+      rows.push({ s, list: winList, matchStarts, liveMatch, pinned: state.pinnedSet.has(s.url) })
+    }
+
+    rows.sort((a, b) =>
+      (b.pinned - a.pinned) ||
+      (b.liveMatch - a.liveMatch) ||
+      ((b.matchStarts?.size || 0) - (a.matchStarts?.size || 0)) ||
+      (b.s.browserReady - a.s.browserReady) ||
+      a.s.title.localeCompare(b.s.title)
+    )
+    state.epgRows = rows
+
+    if (!rows.length) {
+      dom.epgCanvas.hidden = true
+      dom.epgGridEmpty.hidden = false
+      dom.epgEmptyTitle.textContent = 'No matching channels or programmes'
+      dom.epgEmptyCopy.textContent = 'Try a different search term, switch scope to All loaded, or clear filters.'
+      dom.epgEmptyBtn.textContent = 'Clear guide filters'
+      return
+    }
+
+    dom.epgCanvas.hidden = false
+    dom.epgGridEmpty.hidden = true
+
+    const trackW = Math.round(EPG_SPAN_MIN * state.epgPxPerMin)
+    dom.epgCanvas.style.width = `calc(var(--ch-w) + ${trackW}px)`
+    if (originChanged || !dom.epgRuler.childElementCount) {
+      const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+      const ticks = []
+      for (let m = 0; m < EPG_SPAN_MIN; m += 30) {
+        const ts = originSec + m * 60
+        const d = new Date(ts * 1000)
+        const isHour = d.getMinutes() === 0
+        const left = Math.round(m * state.epgPxPerMin)
+        const lbl = isHour && d.getHours() === 0 ? `${days[d.getDay()]} 00:00` : fmtTimeLocal(ts)
+        ticks.push(`<div class="epg-tick${isHour ? ' is-hour' : ''}" style="left:${left}px">${lbl}</div>`)
+      }
+      dom.epgRuler.innerHTML = ticks.join('')
+    }
+
+    dom.epgRowsSpacer.style.height = `${rows.length * ROW_H_EPG}px`
+    updateEpgNowLine()
+    state.epgLastRange = ''
+    renderVisibleEpgRows(true)
+    if (scrollToNow) requestAnimationFrame(() => jumpEpgNow(false))
+  }
+
+  function renderVisibleEpgRows(force = false) {
+    if (!state.epgOpen || state.epgTab !== 'grid' || !state.epgRows.length) return
+    const scrollTop = dom.epgScroll.scrollTop
+    const viewH = dom.epgScroll.clientHeight || 600
+    const start = Math.max(0, Math.floor(scrollTop / ROW_H_EPG) - OVERSCAN)
+    const end = Math.min(state.epgRows.length, Math.ceil((scrollTop + viewH) / ROW_H_EPG) + OVERSCAN)
+    const key = `${start}:${end}:${state.epgRows.length}:${state.epgOriginSec}`
+    if (!force && key === state.epgLastRange) return
+    state.epgLastRange = key
+
+    const nowSec = Math.floor(Date.now() / 1000)
+    const originSec = state.epgOriginSec
+    const endSec = originSec + EPG_SPAN_MIN * 60
+    const ppm = state.epgPxPerMin
+    dom.epgRows.style.transform = `translateY(${start * ROW_H_EPG}px)`
+
+    const html = []
+    for (let ri = start; ri < end; ri++) {
+      const row = state.epgRows[ri]
+      const s = row.s
+      const h = countryInfo(s.host)
+      const res = s.res >= 2160 ? '4K' : s.res ? `${s.res}p` : ''
+      const mLen = state.mirrorsByKey.get(s.mirrorKey)?.length || 1
+      const sub = [res, s.provRaw ? s.provLabel : s.catNames[0], mLen > 1 ? `×${mLen}` : ''].filter(Boolean).join(' · ')
+      const cells = []
+      for (let pi = 0; pi < row.list.length; pi++) {
+        const p = row.list[pi]
+        const cs = Math.max(p[0], originSec)
+        const ce = Math.min(p[1], endSec)
+        const left = ((cs - originSec) / 60) * ppm
+        const width = Math.max(4, ((ce - cs) / 60) * ppm - 2)
+        const isNow = p[0] <= nowSec && p[1] > nowSec
+        const isMatch = row.matchStarts ? row.matchStarts.has(p[0]) : false
+        const isRem = !isNow && epg && epg.isReminded(s.url, p[0])
+        const cls = `epg-cell${isNow ? ' is-now' : ''}${isMatch ? ' is-match' : ''}`
+        const meta = `${fmtTimeLocal(p[0])}–${fmtTimeLocal(p[1])}${p[6] ? ` · ${p[6]}` : ''}${p[5] ? ` · ${p[5]}` : ''}`
+        const tip = `${p[2]}${p[3] ? ` — ${p[3]}` : ''}\n${meta}`
+        cells.push(
+          `<button class="${cls}" type="button" data-eri="${ri}" data-epi="${pi}" data-l="${left.toFixed(1)}" data-w="${width.toFixed(1)}" style="left:${left.toFixed(1)}px;width:${width.toFixed(1)}px" title="${esc(tip)}">` +
+          (width >= 26
+            ? `<span class="epg-cell-inner"><span class="epg-cell-row"><span class="epg-cell-title">${esc(p[2])}</span>${isRem ? `<span class="epg-cell-bell">${BELL_SVG}</span>` : ''}</span>${width >= 76 ? `<span class="epg-cell-meta">${esc(meta)}</span>` : ''}</span>`
+            : '') +
+          `</button>`
+        )
+      }
+      html.push(
+        `<div class="epg-row">` +
+        `<button class="epg-ch" type="button" data-eri="${ri}" title="Tune ${esc(s.title)}">` +
+        `<span class="epg-ch-flag">${h.flag || '📺'}</span>` +
+        `<span class="epg-ch-meta"><span class="epg-ch-name">${row.pinned ? '● ' : ''}${esc(s.title)}</span><span class="epg-ch-sub">${esc(sub || h.name)}</span></span>` +
+        `</button>` +
+        `<div class="epg-track">${cells.join('')}</div>` +
+        `</div>`
+      )
+    }
+    dom.epgRows.innerHTML = html.join('')
+    syncEpgCellLabels()
+  }
+
+  function syncEpgCellLabels() {
+    const sl = dom.epgScroll.scrollLeft
+    const cells = dom.epgRows.getElementsByClassName('epg-cell')
+    for (let i = 0; i < cells.length; i++) {
+      const c = cells[i]
+      const l = +c.dataset.l
+      const w = +c.dataset.w
+      const clip = sl - l
+      if (clip > 0) {
+        const rem = w - clip
+        if (rem < 42) {
+          c.classList.add('is-stub')
+          if (c.style.paddingLeft) c.style.paddingLeft = ''
+        } else {
+          c.classList.remove('is-stub')
+          c.style.paddingLeft = `${Math.round(clip) + 8}px`
+        }
+      } else {
+        if (c.style.paddingLeft) c.style.paddingLeft = ''
+        if (c.classList.contains('is-stub')) c.classList.remove('is-stub')
+      }
+    }
+    if (dom.epgNowLine.dataset.x !== undefined) {
+      const nx = +dom.epgNowLine.dataset.x
+      dom.epgNowLine.hidden = nx < sl || nx > EPG_SPAN_MIN * state.epgPxPerMin
+    }
+  }
+
+  function renderEpgSources() {
+    if (!epg) return
+    const srcs = epg.getSources()
+    dom.epgLoadedSec.hidden = srcs.length === 0
+    if (srcs.length) {
+      dom.epgLoadedList.innerHTML = srcs.map(src => {
+        const when = src.kind === 'embedded' ? 'embedded snapshot' : src.at ? `updated ${fmtTimeLocal(Math.floor(Date.parse(src.at) / 1000))}` : ''
+        const meta = `${fmtNum(src.channels)} matched ch · ${fmtNum(src.programs)} shows${when ? ` · ${when}` : ''}`
+        return (
+          `<div class="epg-src-row">` +
+          `<div class="epg-src-info"><span class="epg-src-name" title="${esc(src.name)}">${esc(src.name)}</span><span class="epg-src-meta">${esc(meta)}</span></div>` +
+          `<div class="inline-actions">` +
+          (src.url && src.kind !== 'embedded' ? `<button class="chip-btn" type="button" data-eact="src-refresh" data-sid="${esc(src.id)}">Refresh</button>` : '') +
+          `<button class="chip-btn" type="button" data-eact="src-remove" data-sid="${esc(src.id)}">Remove</button>` +
+          `</div></div>`
+        )
+      }).join('')
+    }
+
+    const comm = epg.getCommunityGuides()
+    dom.epgCommList.innerHTML = comm.map(g => {
+      const meta = `${fmtNum(g.channels)} ch · ${g.size} · ${g.note}`
+      return (
+        `<div class="epg-src-row">` +
+        `<div class="epg-src-info"><span class="epg-src-name">${esc(g.name)}</span><span class="epg-src-meta" title="${esc(meta)}">${esc(meta)}</span></div>` +
+        `<div class="inline-actions">` +
+        `<button class="chip-btn" type="button" data-eact="comm-fetch" data-cid="${esc(g.id)}"${g.loading ? ' disabled' : ''}>${g.loading ? 'Trying…' : 'Try fetch'}</button>` +
+        `<a class="chip-btn" href="${esc(g.url)}" download target="_blank" rel="noopener noreferrer">Download</a>` +
+        `<button class="chip-btn" type="button" data-eact="comm-curl" data-cid="${esc(g.id)}" data-url="${esc(g.url)}">Copy curl</button>` +
+        `</div></div>`
+      )
+    }).join('')
+
+    updateEpgBuilder()
+    renderEpgPacks()
+  }
+
+  function renderPackBtnHtml(p) {
+    const flag = p.cc ? countryInfo(p.cc).flag : ''
+    const sub = `${fmtNum(p.total)} ch${p.matched ? ` · ${fmtNum(p.matched)} mapped` : ''}`
+    const badge = p.loading ? 'Loading…' : p.loaded ? 'Loaded' : 'Load'
+    return (
+      `<button class="pack-btn${p.loaded ? ' is-loaded' : ''}${p.loading ? ' is-loading' : ''}" type="button" data-pack="${esc(p.pack)}" title="${esc(p.url)}">` +
+      `<span class="pack-info"><span class="pack-name">${flag ? `${flag} ` : ''}${esc(p.label)}</span><span class="pack-sub">${esc(sub)}</span></span>` +
+      `<span class="tag${p.loaded ? ' tag-teal' : ''}">${badge}</span>` +
+      `</button>`
+    )
+  }
+
+  function renderEpgPacks() {
+    if (!epg) return
+    const all = epg.getAllInstantPacks()
+    const tokens = state.epgPackQuery.trim().toLowerCase().split(/\s+/).filter(Boolean)
+    const focusCode = state.epgFocusCode || state.selectedCode
+
+    if (!tokens.length) {
+      let rec = []
+      let label = ''
+      if (focusCode) {
+        rec = all.filter(p => p.cc === focusCode)
+        if (rec.length) label = `Recommended for ${countryInfo(focusCode).name}`
+      }
+      if (!rec.length) {
+        const byId = new Map(all.map(p => [p.pack, p]))
+        rec = STARTER_PACKS.map(id => byId.get(id)).filter(Boolean)
+        label = 'Popular starter packs'
+      }
+      if (rec.length) {
+        dom.epgPackRec.hidden = false
+        dom.epgPackRec.innerHTML =
+          `<div class="epg-pack-rec-label">${esc(label)}</div>` +
+          `<div class="epg-pack-grid">${rec.map(renderPackBtnHtml).join('')}</div>` +
+          `<div class="epg-pack-rec-label" style="margin-top:12px">All ${all.length} instant packs</div>`
+      } else {
+        dom.epgPackRec.hidden = true
+      }
+    } else {
+      dom.epgPackRec.hidden = true
+    }
+
+    let list = all
+    if (tokens.length) {
+      list = all.filter(p => {
+        const cName = p.cc ? countryInfo(p.cc).name : ''
+        return matchesTokens(`${p.label} ${p.pack} ${p.cc} ${cName}`.toLowerCase(), tokens)
+      })
+    }
+    list.sort((a, b) => (b.loaded - a.loaded) || (b.matched - a.matched) || (b.total - a.total) || a.label.localeCompare(b.label))
+    dom.epgPackGrid.innerHTML = list.length
+      ? list.map(renderPackBtnHtml).join('')
+      : '<p class="muted" style="font-size:12px;margin:8px 0">No instant packs match your filter.</p>'
+  }
+
+  function getBuilderStreams(scope, focusCode) {
+    if (scope === 'country' && focusCode) return state.streams.filter(s => s.host === focusCode || s.origin === focusCode)
+    if (scope === 'pinned') return state.pinned.map(u => state.streamByUrl.get(u)).filter(Boolean)
+    if (scope === 'favs') return [...state.favs].map(u => state.streamByUrl.get(u)).filter(Boolean)
+    return state.streams
+  }
+
+  function updateEpgBuilder() {
+    if (!epg) return
+    const focusCode = state.epgFocusCode || state.selectedCode
+    const opts = []
+    if (focusCode) {
+      const info = countryInfo(focusCode)
+      const cnt = state.streams.filter(s => s.host === focusCode || s.origin === focusCode).length
+      opts.push(`<option value="country">${info.flag ? info.flag + ' ' : ''}${esc(info.name)} (${fmtNum(cnt)} streams)</option>`)
+    }
+    opts.push(`<option value="pinned">Pinned streams (${state.pinned.length})</option>`)
+    opts.push(`<option value="favs">Favorite streams (${state.favs.size})</option>`)
+    opts.push(`<option value="all">Entire catalog (${fmtNum(state.streams.length)} streams)</option>`)
+    dom.epgBuilderScope.innerHTML = opts.join('')
+    if (state.epgBuilderScope === 'country' && !focusCode) state.epgBuilderScope = 'all'
+    dom.epgBuilderScope.value = state.epgBuilderScope
+
+    const scope = state.epgBuilderScope
+    const target = getBuilderStreams(scope, focusCode)
+    const res = epg.buildChannelsXml(target)
+    const stats = epg.getStats()
+    dom.epgBuilderSummary.textContent =
+      `${fmtNum(res.count)} mapped ${res.count === 1 ? 'channel' : 'channels'} across ${fmtNum(res.sites.length)} iptv-org/epg ${res.sites.length === 1 ? 'site' : 'sites'}` +
+      (scope !== 'all' ? ` · catalog total: ${fmtNum(stats.mappedTotal)} across ${stats.sitesTotal} sites.` : ` (${fmtNum(stats.mappedTotal)} stream IDs indexed).`)
+    dom.epgDlChannels.disabled = res.count === 0
+
+    let pills = []
+    if (scope === 'country' && focusCode) {
+      const cSites = epg.getCountrySites(focusCode)
+      pills = cSites.slice(0, 14).map(x => `<span class="tag">${esc(x.site)} (${x.n})</span>`)
+      if (cSites.length > 14) pills.push(`<span class="tag">+${cSites.length - 14} more</span>`)
+      for (const tag of epg.getEpgShareTagsForCountry(focusCode).slice(0, 4)) {
+        pills.push(`<span class="tag tag-teal" title="Also listed under epgshare01.online">epgshare: ${esc(tag)}</span>`)
+      }
+    } else {
+      pills = res.sites.slice(0, 16).map(site => `<span class="tag">${esc(site)}</span>`)
+      if (res.sites.length > 16) pills.push(`<span class="tag">+${res.sites.length - 16} more</span>`)
+    }
+    dom.epgBuilderSites.innerHTML = pills.length ? pills.join('') : '<span class="muted" style="font-size:11px">No iptv-org/epg site mappings in this scope.</span>'
+    dom.epgCmdCli.textContent = scope === 'country' && focusCode
+      ? `npm run epg:fetch -- --countries=${focusCode.toLowerCase()} --embed`
+      : 'npm run epg:fetch -- --guides --embed'
+  }
+
+  function downloadChannelsXml() {
+    if (!epg) return
+    const focusCode = state.epgFocusCode || state.selectedCode
+    const scope = state.epgBuilderScope === 'country' && !focusCode ? 'all' : state.epgBuilderScope
+    const target = getBuilderStreams(scope, focusCode)
+    const res = epg.buildChannelsXml(target)
+    if (!res.count) { showToast('No mapped channels to export in this scope'); return }
+    const fname = scope === 'country' && focusCode ? `${focusCode.toLowerCase()}.channels.xml` : scope === 'all' ? 'channels.xml' : `${scope}.channels.xml`
+    downloadFile(fname, res.xml, 'application/xml;charset=utf-8')
+    showToast(`Downloaded ${fname} (${fmtNum(res.count)} channels · ${res.sites.length} sites)`)
+  }
+
+  async function loadSinglePack(pack) {
+    if (!epg) return
+    const r = await epg.fetchPack(pack)
+    if (r.ok) {
+      if (r.src.channels > 0) {
+        showToast(`Loaded ${r.src.name}: ${fmtNum(r.src.channels)} ch (${fmtNum(r.src.programs)} shows)`)
+      } else {
+        showToast(`Loaded ${r.src.name} (0 of ${fmtNum(r.src.totalChannels)} channels matched catalog)`)
+      }
+    } else {
+      showToast(`Failed to load ${pack}: ${r.error}`)
+    }
+  }
+
+  async function loadCountryPacks(code) {
+    if (!epg || !code) return
+    let targets = epg.getInstantPacksForCountry(code, true).filter(p => !p.loaded && !p.loading)
+    if (!targets.length) targets = epg.getInstantPacksForCountry(code, false).filter(p => !p.loaded && !p.loading)
+    if (!targets.length) { openEpg('sources', { code, builderScope: 'country' }); return }
+    const batch = targets.slice(0, 3)
+    const results = await Promise.all(batch.map(p => epg.fetchPack(p.pack)))
+    const ok = results.filter(r => r.ok)
+    if (ok.length) {
+      const ch = ok.reduce((a, r) => a + r.src.channels, 0)
+      const pr = ok.reduce((a, r) => a + r.src.programs, 0)
+      showToast(`Loaded ${ok.length} ${ok.length === 1 ? 'pack' : 'packs'} for ${countryInfo(code).name}: ${fmtNum(ch)} ch (${fmtNum(pr)} shows)`)
+    } else {
+      showToast(`Could not load guide: ${results[0]?.error || 'Network error'}`)
+    }
+  }
+
+  async function handleImportEpgFiles(files) {
+    if (!epg || !files.length) return
+    try {
+      const results = await epg.importFiles(files)
+      if (!results.length) { showToast('No .xml, .xml.gz, or .json files found'); return }
+      const ch = results.reduce((a, s) => a + s.channels, 0)
+      const pr = results.reduce((a, s) => a + s.programs, 0)
+      showToast(`Imported ${results.length} ${results.length === 1 ? 'guide' : 'guides'}: ${fmtNum(ch)} matched ch (${fmtNum(pr)} shows)`)
+      if (ch > 0 && state.epgOpen && state.epgTab === 'sources') setEpgTab('grid', true)
+    } catch (err) {
+      showToast(`Import failed: ${err.message || err}`)
+    }
+  }
+
+  function openProgModal(s, prog) {
+    state.activeProg = { s, prog }
+    const nowSec = Math.floor(Date.now() / 1000)
+    const isLive = prog[0] <= nowSec && prog[1] > nowSec
+    const h = countryInfo(s.host)
+    const res = s.res >= 2160 ? '4K' : s.res ? `${s.res}p` : ''
+    dom.progFlag.textContent = h.flag || '📺'
+    dom.progCh.textContent = [s.title, res, s.provRaw ? s.provLabel : ''].filter(Boolean).join(' · ')
+    dom.progLiveTag.hidden = !isLive
+    dom.progTitle.textContent = prog[2]
+    const subParts = [prog[6], prog[3], prog[5]].filter(Boolean)
+    dom.progSub.textContent = subParts.join(' · ')
+    dom.progSub.hidden = !subParts.length
+    dom.progTime.textContent =
+      `${fmtDayTimeLocal(prog[0])}–${fmtTimeLocal(prog[1])} · ${fmtDurMin(prog[0], prog[1])}` +
+      (isLive ? ` · ${Math.max(1, Math.ceil((prog[1] - nowSec) / 60))}m left` : '')
+    dom.progDesc.textContent = prog[4] || 'No programme description provided in this guide.'
+    dom.progDesc.classList.toggle('muted', !prog[4])
+    dom.progRemind.hidden = prog[0] <= nowSec
+    syncProgModalButtons()
+    dom.progModal.hidden = false
+  }
+
+  function syncProgModalButtons() {
+    const ap = state.activeProg
+    if (!ap) return
+    const rem = epg && epg.isReminded(ap.s.url, ap.prog[0])
+    dom.progRemind.textContent = rem ? 'Reminder set' : 'Remind me'
+    dom.progRemind.classList.toggle('is-on', Boolean(rem))
+    dom.progRemind.setAttribute('aria-pressed', String(Boolean(rem)))
+    const pinned = state.pinnedSet.has(ap.s.url)
+    dom.progPin.textContent = pinned ? 'Pinned' : 'Pin'
+    dom.progPin.classList.toggle('is-on', pinned)
+  }
+
+  function closeProgModal() {
+    dom.progModal.hidden = true
+    state.activeProg = null
+  }
+
+  function tuneFromEpg(s) {
+    closeEpg()
+    const target = state.mode === 'origin' ? s.origin : s.host
+    selectCountry(target)
+    playStream(s, state.drawerRows.length ? state.drawerRows : [s])
+  }
+
+  function showReminderBanner(r) {
+    state.activeReminder = r
+    dom.remTitle.textContent = `Starting now: ${r.title}`
+    dom.remSub.textContent = r.chTitle
+    dom.remToast.hidden = false
   }
 
   // --- Local M3U Loader ---
@@ -2737,9 +3711,53 @@
   }
 
   // --- Controls ---
+  function detectMobile() {
+    const w = window.innerWidth
+    const coarse = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+    return w <= 768 || (coarse && w <= 900)
+  }
+
+  function rowHeightFor(v) {
+    if (v === 'directory') return state.isMobile ? 58 : ROW_H_COUNTRY
+    return state.isMobile ? 76 : ROW_H_CHANNEL
+  }
+
+  function syncMobileNavState() {
+    if (!dom.mobileNav) return
+    dom.mnDirBtn.classList.toggle('is-active', !state.epgOpen && !state.mvOpen && (state.drawerView === 'directory' || state.drawerView === 'country'))
+    dom.mnSavedBtn.classList.toggle('is-active', !state.epgOpen && !state.mvOpen && state.drawerView === 'saved')
+    dom.mnEpgBtn.classList.toggle('is-active', state.epgOpen)
+    dom.mnMvBtn.classList.toggle('is-active', state.mvOpen)
+  }
+
+  function syncMobileMode() {
+    const prev = state.isMobile
+    state.isMobile = detectMobile()
+    dom.app.setAttribute('data-mobile', String(state.isMobile))
+    state.epgPxPerMin = state.isMobile ? 2.6 : 3.6
+    if (prev !== state.isMobile) {
+      if (!state.isMobile) {
+        state.drawerExpanded = false
+        dom.drawer.classList.remove('is-expanded', 'is-dragging')
+        dom.drawer.style.transform = ''
+        if (state.playing) dom.player.classList.remove('is-minimized')
+      } else if (state.drawerView && state.playing) {
+        dom.player.classList.add('is-minimized')
+      }
+      if (state.drawerView) refreshDrawerData()
+      if (state.epgOpen && state.epgTab === 'grid') {
+        dom.epgRuler.innerHTML = ''
+        renderEpgGrid(true)
+      }
+    }
+    updateResponsiveCopy()
+    syncMobileNavState()
+  }
+
   function setTheme(theme) {
     state.theme = theme
     document.documentElement.setAttribute('data-theme', theme)
+    if (dom.metaThemeColor) dom.metaThemeColor.setAttribute('content', theme === 'light' ? '#e8e2d6' : '#040912')
     for (const btn of dom.themeGroup.querySelectorAll('.seg-btn')) {
       btn.classList.toggle('is-active', btn.dataset.theme === theme)
     }
@@ -2764,7 +3782,7 @@
   function setProj(proj) {
     state.proj = proj
     dom.app.setAttribute('data-view', proj)
-    for (const g of [dom.projGroup, dom.mobileProjGroup]) {
+    for (const g of [dom.projGroup, dom.mobileProjGroup, dom.mobileProjQuick]) {
       for (const btn of g.querySelectorAll('.seg-btn')) {
         const on = btn.dataset.proj === proj
         btn.classList.toggle('is-active', on)
@@ -2805,7 +3823,7 @@
   function resetFilters() {
     state.filters = {
       region: '', category: -1, language: -1, provider: -1, quality: 0, protocol: 'any',
-      browserOnly: false, noGeo: false, only247: false, crossOnly: false, dayOnly: false, pinnedOnly: false
+      browserOnly: false, noGeo: false, only247: false, crossOnly: false, dayOnly: false, pinnedOnly: false, hasEpg: false
     }
     dom.fRegion.value = ''
     dom.fCategory.value = '-1'
@@ -2823,13 +3841,25 @@
   function updateClocks() {
     const now = new Date()
     dom.utcClock.textContent = `${String(now.getUTCHours()).padStart(2, '0')}:${String(now.getUTCMinutes()).padStart(2, '0')} UTC`
+    const nowSec = Math.floor(now.getTime() / 1000)
+    dom.epgClock.textContent = `${fmtTimeLocal(nowSec)} local`
+    dom.epgClock.title = `Local time · ${dom.utcClock.textContent}`
     if (globe) globe.updateSun()
     if (state.drawerView === 'country') refreshDrawerData()
+    else if (state.drawerView === 'saved' && epg && epg.getStats().channels > 0) renderVisibleRows(true)
+    if (state.playing) updatePlayerEpg()
+    if (state.mvOpen) updateMvEpg()
+    if (state.epgOpen && state.epgTab === 'grid') {
+      updateEpgNowLine()
+      renderVisibleEpgRows(true)
+    }
   }
 
   function updateResponsiveCopy() {
     const w = window.innerWidth
-    dom.omniTriggerText.textContent = w < 680 ? 'Search atlas…' : w < 1080 ? 'Search countries, channels…' : 'Search countries, channels, commands…'
+    dom.omniTriggerText.textContent = state.isMobile
+      ? 'Search channels, shows…'
+      : w < 1080 ? 'Search countries, channels…' : 'Search countries, channels, commands…'
   }
 
   function updateBundledMetaLabel() {
@@ -2841,15 +3871,16 @@
 
   // --- Event Binding ---
   function bindEvents() {
-    window.addEventListener('resize', () => {
-      updateResponsiveCopy()
+    const onResize = () => {
+      syncMobileMode()
       if (globe) globe.resize()
       if (state.drawerView) renderVisibleRows(true)
-    })
+      if (state.epgOpen && state.epgTab === 'grid') renderVisibleEpgRows(true)
+    }
+    window.addEventListener('resize', onResize)
+    window.addEventListener('orientationchange', () => setTimeout(onResize, 120))
 
-    document.addEventListener('visibilitychange', () => {
-      if (globe) globe.setPaused(document.hidden || state.mvOpen)
-    })
+    document.addEventListener('visibilitychange', syncGlobePaused)
 
     dom.brandBtn.addEventListener('click', () => {
       closeDrawer()
@@ -2863,7 +3894,7 @@
     for (const g of [dom.modeGroup, dom.mobileModeGroup]) {
       g.addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) setMode(b.dataset.mode) })
     }
-    for (const g of [dom.projGroup, dom.mobileProjGroup]) {
+    for (const g of [dom.projGroup, dom.mobileProjGroup, dom.mobileProjQuick]) {
       g.addEventListener('click', e => { const b = e.target.closest('[data-proj]'); if (b) setProj(b.dataset.proj) })
     }
     dom.themeGroup.addEventListener('click', e => { const b = e.target.closest('[data-theme]'); if (b) setTheme(b.dataset.theme) })
@@ -2875,6 +3906,66 @@
     dom.savedBtn.addEventListener('click', () => openSaved())
     dom.browsePill.addEventListener('click', openDirectory)
     dom.mvBtn.addEventListener('click', () => (state.mvOpen ? closeMultiView() : openMultiView()))
+
+    // Mobile quick stage tools & bottom nav bar
+    dom.mFlyQuick.addEventListener('click', wanderRandomCountry)
+    dom.mZoomIn.addEventListener('click', () => globe && globe.zoomBy(1.45))
+    dom.mZoomOut.addEventListener('click', () => globe && globe.zoomBy(1 / 1.45))
+    dom.mobileNav.addEventListener('click', e => {
+      const btn = e.target.closest('[data-mnav]')
+      if (!btn) return
+      closePopovers()
+      const act = btn.dataset.mnav
+      if (act === 'dir') {
+        if (state.drawerView === 'directory' || state.drawerView === 'country') closeDrawer()
+        else openDirectory()
+      } else if (act === 'epg') {
+        state.epgOpen ? closeEpg() : openEpg()
+      } else if (act === 'surprise') {
+        surpriseChannel()
+      } else if (act === 'mv') {
+        state.mvOpen ? closeMultiView() : openMultiView()
+      } else if (act === 'saved') {
+        if (state.drawerView === 'saved') closeDrawer()
+        else openSaved()
+      }
+    })
+
+    // Mobile bottom-sheet drag & tap handle
+    let sheetDrag = null
+    dom.drawerHandle.addEventListener('pointerdown', e => {
+      if (!state.isMobile) return
+      dom.drawerHandle.setPointerCapture(e.pointerId)
+      sheetDrag = { id: e.pointerId, startY: e.clientY, dy: 0 }
+      dom.drawer.classList.add('is-dragging')
+    })
+    dom.drawerHandle.addEventListener('pointermove', e => {
+      if (!sheetDrag || e.pointerId !== sheetDrag.id) return
+      sheetDrag.dy = e.clientY - sheetDrag.startY
+      if (sheetDrag.dy > 0) {
+        dom.drawer.style.transform = `translateY(${Math.round(sheetDrag.dy)}px)`
+      }
+    })
+    const endSheetDrag = e => {
+      if (!sheetDrag || e.pointerId !== sheetDrag.id) return
+      const dy = sheetDrag.dy
+      sheetDrag = null
+      dom.drawer.classList.remove('is-dragging')
+      dom.drawer.style.transform = ''
+      if (dy > 85) {
+        closeDrawer()
+      } else if (dy < -42) {
+        state.drawerExpanded = true
+        dom.drawer.classList.add('is-expanded')
+        renderVisibleRows(true)
+      } else if (Math.abs(dy) < 10) {
+        state.drawerExpanded = !state.drawerExpanded
+        dom.drawer.classList.toggle('is-expanded', state.drawerExpanded)
+        renderVisibleRows(true)
+      }
+    }
+    dom.drawerHandle.addEventListener('pointerup', endSheetDrag)
+    dom.drawerHandle.addEventListener('pointercancel', endSheetDrag)
 
     // Discovery
     dom.wanderBtn.addEventListener('click', wanderRandomCountry)
@@ -2913,6 +4004,7 @@
     bt(dom.f247, 'only247'); bt(dom.d247, 'only247')
     bt(dom.fCross, 'crossOnly'); bt(dom.fDay, 'dayOnly')
     bt(dom.fPinned, 'pinnedOnly'); bt(dom.dPinned, 'pinnedOnly')
+    bt(dom.fEpg, 'hasEpg'); bt(dom.dEpg, 'hasEpg')
     dom.filterReset.addEventListener('click', resetFilters)
 
     // Legend & zoom
@@ -2986,6 +4078,14 @@
       dom.drawerListWrap.scrollTop = 0
       refreshDrawerData()
     })
+    dom.drawerEpgBar.addEventListener('click', e => {
+      const b = e.target.closest('[data-deact]')
+      if (!b || !state.selectedCode) return
+      const act = b.dataset.deact
+      if (act === 'grid') openEpg('grid', { scope: 'country' })
+      else if (act === 'load') loadCountryPacks(state.selectedCode)
+      else if (act === 'sources') openEpg('sources', { builderScope: 'country' })
+    })
     dom.drawerSearch.addEventListener('input', () => { state.drawerQuery = dom.drawerSearch.value; dom.drawerListWrap.scrollTop = 0; refreshDrawerData() })
     dom.drawerSort.addEventListener('change', () => { state.drawerSort = dom.drawerSort.value; dom.drawerListWrap.scrollTop = 0; refreshDrawerData() })
     dom.drawerCats.addEventListener('click', e => {
@@ -3034,6 +4134,10 @@
 
     // Player
     dom.playerIdentBtn.addEventListener('click', () => {
+      if (state.isMobile && dom.player.classList.contains('is-minimized') && state.drawerView) {
+        closeDrawer()
+        return
+      }
       if (state.playing) selectCountry(state.playing.host)
     })
     dom.pPrev.addEventListener('click', () => stepQueue(-1))
@@ -3050,7 +4154,13 @@
       })
     }
     dom.pTheater.addEventListener('click', () => { dom.player.classList.remove('is-minimized'); dom.player.classList.toggle('is-theater') })
-    dom.pMin.addEventListener('click', () => dom.player.classList.toggle('is-minimized'))
+    dom.pMin.addEventListener('click', () => {
+      if (state.isMobile && dom.player.classList.contains('is-minimized') && state.drawerView) {
+        closeDrawer()
+        return
+      }
+      dom.player.classList.toggle('is-minimized')
+    })
     dom.pClose.addEventListener('click', closePlayer)
     dom.autoskipStay.addEventListener('click', clearAutoSkip)
 
@@ -3070,6 +4180,39 @@
     dom.pCopyMpv.addEventListener('click', () => state.playing && copyText(buildMpvCmd(state.playing), 'Copied mpv command'))
     dom.pCopyVlc.addEventListener('click', () => state.playing && copyText(buildVlcCmd(state.playing), 'Copied VLC command'))
     dom.pDlM3u.addEventListener('click', () => state.playing && exportM3u([state.playing], `${safeSlug(state.playing.title)}.m3u`))
+    dom.pGuideBtn.addEventListener('click', () => {
+      const code = state.playing?.host || state.selectedCode || null
+      const hasAny = epg && epg.getStats().channels > 0
+      openEpg(hasAny ? 'grid' : 'sources', { code, builderScope: code ? 'country' : 'all' })
+    })
+    dom.pEpgToggle.addEventListener('click', () => {
+      const open = dom.pEpgSched.hidden
+      dom.pEpgSched.hidden = !open
+      dom.pEpgToggle.setAttribute('aria-expanded', String(open))
+      if (open) updatePlayerEpg()
+    })
+    dom.pEpgSched.addEventListener('click', e => {
+      const s = state.playing
+      if (!s || !epg) return
+      const nn = epg.getNowNext(s)
+      if (!nn?.list?.length) return
+      const remBtn = e.target.closest('[data-ps-rem]')
+      if (remBtn) {
+        e.stopPropagation()
+        const prog = nn.list[Number(remBtn.dataset.psRem)]
+        if (!prog) return
+        const on = epg.toggleReminder(s, prog)
+        updatePlayerEpg()
+        if (state.epgOpen && state.epgTab === 'grid') renderVisibleEpgRows(true)
+        showToast(on ? `Reminder set for ${prog[2]} (${fmtTimeLocal(prog[0])})` : 'Reminder removed')
+        return
+      }
+      const row = e.target.closest('[data-ps-idx]')
+      if (row) {
+        const prog = nn.list[Number(row.dataset.psIdx)]
+        if (prog) openProgModal(s, prog)
+      }
+    })
     dom.pInfoBtn.addEventListener('click', () => {
       const open = dom.pInfoPanel.hidden
       if (open && state.playing) renderInfoPanel(state.playing)
@@ -3135,6 +4278,7 @@
 
     // Omnisearch modal
     dom.omniModal.addEventListener('click', e => { if (e.target === dom.omniModal) closeOmnisearch() })
+    dom.omniCloseBtn.addEventListener('click', closeOmnisearch)
     dom.omniInput.addEventListener('input', () => { state.omniExpandLimit = 32; renderOmnisearch() })
     dom.omniClear.addEventListener('click', () => { dom.omniInput.value = ''; renderOmnisearch(); dom.omniInput.focus() })
     dom.omniInput.addEventListener('keydown', e => {
@@ -3309,7 +4453,211 @@
       dragDepth = 0
       dom.dropzone.hidden = true
       const files = await collectDroppedFiles(e.dataTransfer)
-      if (files.length) loadLocalFiles(files)
+      if (!files.length) return
+      const m3uFiles = files.filter(f => /\.m3u8?$/i.test(f.name))
+      const epgFiles = files.filter(f => /\.(xml|json)(\.gz)?$/i.test(f.name))
+      if (m3uFiles.length) await loadLocalFiles(m3uFiles)
+      if (epgFiles.length) await handleImportEpgFiles(epgFiles)
+      if (!m3uFiles.length && !epgFiles.length) {
+        showToast('Drop .m3u playlists or .xml / .xml.gz / .json EPG guides')
+      }
+    })
+
+    // TV Guide & EPG overlay
+    dom.epgBtn.addEventListener('click', () => (state.epgOpen ? closeEpg() : openEpg()))
+    dom.epgClose.addEventListener('click', closeEpg)
+    dom.epgUploadTop.addEventListener('click', () => dom.inputEpg.click())
+    dom.epgPickFile.addEventListener('click', () => dom.inputEpg.click())
+    dom.inputEpg.addEventListener('change', async e => {
+      if (e.target.files?.length) await handleImportEpgFiles([...e.target.files])
+      e.target.value = ''
+    })
+    dom.epgTabGroup.addEventListener('click', e => {
+      const b = e.target.closest('[data-etab]')
+      if (b) setEpgTab(b.dataset.etab)
+    })
+    dom.epgScopeGroup.addEventListener('click', e => {
+      const b = e.target.closest('[data-escope]')
+      if (!b || b.hidden) return
+      state.epgScope = b.dataset.escope
+      renderEpgGrid(false)
+    })
+    dom.epgSearch.addEventListener('input', () => {
+      state.epgQuery = dom.epgSearch.value
+      renderEpgGrid(false)
+    })
+    dom.epgCat.addEventListener('change', () => {
+      state.epgCat = dom.epgCat.value
+      renderEpgGrid(false)
+    })
+    dom.epgBrowserOnly.addEventListener('click', () => {
+      state.epgBrowserOnly = !state.epgBrowserOnly
+      dom.epgBrowserOnly.setAttribute('aria-pressed', String(state.epgBrowserOnly))
+      renderEpgGrid(false)
+    })
+    dom.epgJumpNow.addEventListener('click', () => jumpEpgNow(true))
+    dom.epgScroll.addEventListener('scroll', () => { renderVisibleEpgRows(false); syncEpgCellLabels() }, { passive: true })
+    dom.epgEmptyBtn.addEventListener('click', () => {
+      if (epg && epg.getStats().channels === 0) {
+        setEpgTab('sources')
+      } else {
+        state.epgScope = 'all'
+        state.epgQuery = ''
+        state.epgCat = ''
+        state.epgBrowserOnly = false
+        dom.epgSearch.value = ''
+        dom.epgBrowserOnly.setAttribute('aria-pressed', 'false')
+        renderEpgGrid(false)
+      }
+    })
+    dom.epgRows.addEventListener('click', e => {
+      const cell = e.target.closest('.epg-cell')
+      if (cell) {
+        const ri = Number(cell.dataset.eri)
+        const pi = Number(cell.dataset.epi)
+        const row = state.epgRows[ri]
+        const prog = row?.list?.[pi]
+        if (row && prog) openProgModal(row.s, prog)
+        return
+      }
+      const ch = e.target.closest('.epg-ch')
+      if (ch) {
+        const row = state.epgRows[Number(ch.dataset.eri)]
+        if (row) tuneFromEpg(row.s)
+      }
+    })
+    dom.epgRows.addEventListener('dblclick', e => {
+      const cell = e.target.closest('.epg-cell')
+      if (!cell) return
+      const row = state.epgRows[Number(cell.dataset.eri)]
+      if (row) tuneFromEpg(row.s)
+    })
+
+    // EPG Sources actions
+    dom.epgClearAll.addEventListener('click', async () => {
+      if (!epg) return
+      await epg.clearAll()
+      dom.epgUrlMsg.hidden = true
+      showToast('Cleared all loaded TV guides')
+    })
+    dom.epgUrlForm.addEventListener('submit', async e => {
+      e.preventDefault()
+      if (!epg) return
+      const url = dom.epgUrlInput.value.trim()
+      if (!url) return
+      dom.epgUrlBtn.disabled = true
+      dom.epgUrlBtn.textContent = 'Fetching…'
+      dom.epgUrlMsg.hidden = true
+      dom.epgUrlMsg.classList.remove('is-ok')
+      const r = await epg.fetchUrl(url)
+      dom.epgUrlBtn.disabled = false
+      dom.epgUrlBtn.textContent = 'Fetch'
+      if (r.ok) {
+        dom.epgUrlInput.value = ''
+        dom.epgUrlMsg.textContent = `Loaded ${r.src.name}: ${fmtNum(r.src.channels)} channels matched (${fmtNum(r.src.programs)} shows).`
+        dom.epgUrlMsg.classList.add('is-ok')
+        dom.epgUrlMsg.hidden = false
+        showToast(`Loaded guide (${fmtNum(r.src.channels)} channels)`)
+      } else {
+        dom.epgUrlMsg.textContent = r.cors
+          ? `${r.error} Download the file and drop it here, or run: npm run epg:fetch -- --url=${shellQuote(url)} --embed`
+          : `Could not fetch guide: ${r.error}`
+        dom.epgUrlMsg.hidden = false
+      }
+    })
+    dom.epgSourcesView.addEventListener('click', async e => {
+      const copyBtn = e.target.closest('[data-copy-el]')
+      if (copyBtn) {
+        const target = $(copyBtn.dataset.copyEl)
+        if (target) copyText(target.textContent, 'Copied command')
+        return
+      }
+      const packBtn = e.target.closest('[data-pack]')
+      if (packBtn) {
+        await loadSinglePack(packBtn.dataset.pack)
+        return
+      }
+      const act = e.target.closest('[data-eact]')
+      if (!act || !epg) return
+      const kind = act.dataset.eact
+      if (kind === 'src-remove') {
+        await epg.removeSource(act.dataset.sid)
+        showToast('Removed guide source')
+      } else if (kind === 'src-refresh') {
+        const src = epg.getSources().find(x => x.id === act.dataset.sid)
+        if (!src || !src.url) return
+        const r = src.pack ? await epg.fetchPack(src.pack) : await epg.fetchUrl(src.url, { id: src.id, name: src.name, kind: src.kind, cc: src.cc, prov: src.prov })
+        showToast(r.ok ? `Refreshed ${r.src.name} (${fmtNum(r.src.channels)} ch)` : `Refresh failed: ${r.error}`)
+      } else if (kind === 'comm-curl') {
+        const slug = act.dataset.cid || 'guide'
+        copyText(`curl -fSL -o ${slug}.xml.gz ${shellQuote(act.dataset.url)}`, 'Copied curl command')
+      } else if (kind === 'comm-fetch') {
+        const g = epg.getCommunityGuides().find(x => x.id === act.dataset.cid)
+        if (!g) return
+        dom.epgUrlMsg.hidden = true
+        dom.epgUrlMsg.classList.remove('is-ok')
+        const r = await epg.fetchUrl(g.url, { id: `comm:${g.id}`, name: g.name, kind: 'community' })
+        if (r.ok) {
+          showToast(`Loaded ${g.name}: ${fmtNum(r.src.channels)} channels matched`)
+        } else {
+          dom.epgUrlMsg.textContent = r.cors
+            ? `${g.name}: ${r.error} Use Download then drag & drop it here, or run: npm run epg:fetch -- --guides --embed`
+            : `${g.name}: ${r.error}`
+          dom.epgUrlMsg.hidden = false
+          showToast(r.cors ? `${g.name} blocks browser CORS — use Download or CLI` : `Fetch failed: ${r.error}`)
+        }
+      }
+    })
+    dom.epgBuilderScope.addEventListener('change', () => {
+      state.epgBuilderScope = dom.epgBuilderScope.value
+      updateEpgBuilder()
+    })
+    dom.epgDlChannels.addEventListener('click', downloadChannelsXml)
+    dom.epgPackSearch.addEventListener('input', () => {
+      state.epgPackQuery = dom.epgPackSearch.value
+      renderEpgPacks()
+    })
+
+    // Programme detail modal
+    dom.progClose.addEventListener('click', closeProgModal)
+    dom.progModal.addEventListener('click', e => { if (e.target === dom.progModal) closeProgModal() })
+    dom.progTune.addEventListener('click', () => {
+      const ap = state.activeProg
+      closeProgModal()
+      if (ap) tuneFromEpg(ap.s)
+    })
+    dom.progRemind.addEventListener('click', () => {
+      const ap = state.activeProg
+      if (!ap || !epg) return
+      const on = epg.toggleReminder(ap.s, ap.prog)
+      syncProgModalButtons()
+      if (state.epgOpen && state.epgTab === 'grid') renderVisibleEpgRows(true)
+      updatePlayerEpg()
+      showToast(on ? `Reminder set for ${ap.prog[2]} (${fmtTimeLocal(ap.prog[0])})` : 'Reminder removed')
+    })
+    dom.progPin.addEventListener('click', () => {
+      const ap = state.activeProg
+      if (!ap) return
+      togglePin(ap.s)
+      syncProgModalButtons()
+    })
+    dom.progMv.addEventListener('click', () => {
+      const ap = state.activeProg
+      closeProgModal()
+      if (ap) { closeEpg(); addToMultiView(ap.s, true) }
+    })
+
+    // Reminder toast banner
+    dom.remTune.addEventListener('click', () => {
+      const r = state.activeReminder
+      dom.remToast.hidden = true
+      state.activeReminder = null
+      const s = r && state.streamByUrl.get(r.url)
+      if (s) tuneFromEpg(s)
+    })
+    dom.remDismiss.addEventListener('click', () => {
+      dom.remToast.hidden = true
+      state.activeReminder = null
     })
 
     // Outside click dismiss popovers
@@ -3335,8 +4683,10 @@
       const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
       if (e.key === 'Escape') {
         if (!dom.omniModal.hidden) { closeOmnisearch(); return }
+        if (!dom.progModal.hidden) { closeProgModal(); return }
         if (!dom.keysModal.hidden) { dom.keysModal.hidden = true; return }
         if ([dom.filterPopover, dom.settingsPopover, dom.mirrorPopover].some(p => !p.hidden)) { closePopovers(); return }
+        if (state.epgOpen) { closeEpg(); return }
         if (state.mvOpen) { closeMultiView(); return }
         if (dom.player.classList.contains('is-theater')) { dom.player.classList.remove('is-theater'); return }
         if (state.drawerView) { closeDrawer(); return }
@@ -3346,6 +4696,7 @@
       const k = e.key.toLowerCase()
       if (e.key === '/') { e.preventDefault(); openOmnisearch(state.mvOpen ? 'mv' : 'global') }
       else if (e.key === '?') { e.preventDefault(); dom.keysModal.hidden = !dom.keysModal.hidden }
+      else if (k === 'e') { state.epgOpen ? closeEpg() : openEpg() }
       else if (k === 'm') { state.mvOpen ? closeMultiView() : openMultiView() }
       else if (state.mvOpen && e.key >= '1' && e.key <= '6') {
         const idx = Number(e.key) - 1
@@ -3370,7 +4721,7 @@
       else if (k === 'b' && state.playing) addToMultiView(state.playing, false)
       else if (k === 'z' && state.playing) { dom.player.classList.remove('is-minimized'); dom.player.classList.toggle('is-theater') }
       else if (k === 'v' && state.playing) { dom.video.muted = !dom.video.muted; showToast(dom.video.muted ? 'Muted' : 'Unmuted') }
-      else if (e.key === ' ' && state.playing && !state.mvOpen) {
+      else if (e.key === ' ' && state.playing && !state.mvOpen && !state.epgOpen) {
         e.preventDefault()
         if (dom.video.paused) dom.video.play().catch(() => {})
         else dom.video.pause()
@@ -3401,32 +4752,40 @@
     dom.sRotate.setAttribute('aria-checked', String(state.autoRotate))
     setTheme(state.theme)
     dom.app.setAttribute('data-view', state.proj)
-    for (const g of [dom.projGroup, dom.mobileProjGroup]) {
+    for (const g of [dom.projGroup, dom.mobileProjGroup, dom.mobileProjQuick]) {
       for (const b of g.querySelectorAll('.seg-btn')) b.classList.toggle('is-active', b.dataset.proj === state.proj)
     }
     for (const g of [dom.modeGroup, dom.mobileModeGroup]) {
       for (const b of g.querySelectorAll('.seg-btn')) b.classList.toggle('is-active', b.dataset.mode === state.mode)
     }
-    updateResponsiveCopy()
+    syncMobileMode()
     bindEvents()
 
     try {
-      const [topo50Text, topo110Text, dataText] = await Promise.all([
+      const [topo50Text, topo110Text, dataText, epgMapText, embeddedEpgText] = await Promise.all([
         gunzipElement('atlas-topo-gz'),
         gunzipElement('atlas-topo110-gz'),
-        gunzipElement('atlas-data-gz')
+        gunzipElement('atlas-data-gz'),
+        gunzipElement('atlas-epgmap-gz'),
+        gunzipElement('atlas-epg-gz')
       ])
       dom.loadingText.textContent = 'Building orbital atlas…'
       const topo50 = JSON.parse(topo50Text)
       const topo110 = topo110Text ? JSON.parse(topo110Text) : null
       const payload = JSON.parse(dataText)
+      const epgMap = epgMapText ? JSON.parse(epgMapText) : null
       state.rawPayload = payload
+      state.xTvg = payload.xTvg || []
 
       for (const [code, info] of Object.entries(payload.ctry || {})) {
         state.ctry.set(code, {
           code, name: info[0] || code, flag: info[1] || '', tz: info[2] || 'UTC',
           centroid: Array.isArray(info[3]) ? info[3] : null, feature: null, area: 0, hasPoly: false
         })
+      }
+
+      if (typeof createEpgEngine === 'function') {
+        epg = createEpgEngine({ onChange: onEpgChange, onReminder: showReminderBanner })
       }
 
       globe = createGlobeEngine({
@@ -3438,6 +4797,7 @@
           onClick: code => {
             closePopovers()
             if (code) selectCountry(code)
+            else if (state.isMobile && state.drawerView) closeDrawer()
           }
         }
       })
@@ -3452,6 +4812,7 @@
 
       dom.rendererMeta.textContent = `Renderer: ${globe.getRendererLabel()}`
       hydrateStreams(payload, true, true)
+      if (epg) await epg.init(epgMap, embeddedEpgText || '')
       updateBundledMetaLabel()
       updateClocks()
       setInterval(updateClocks, 30000)

@@ -4,15 +4,17 @@
  * directly from streams/*.m3u using only Node.js built-in modules.
  *
  * Usage:
- *   node web/build.mjs               # Offline build using streams/ + vendored assets
- *   node web/build.mjs --fetch-meta  # Refresh channel categories/languages from iptv-org API first
- *   node web/build.mjs --out path    # Write bundle to a custom path
+ *   node web/build.mjs                   # Offline build using streams/ + vendored assets
+ *   node web/build.mjs --fetch-meta      # Refresh channel categories/languages/EPG map from iptv-org API
+ *   node web/build.mjs --epg guide.xml.gz # Optionally embed a local EPG snapshot (repeatable)
+ *   node web/build.mjs --out path        # Write bundle to a custom path
  */
 
 import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
 import { fileURLToPath } from 'node:url'
+import { parseEpgBuffer } from './epg.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..')
@@ -307,6 +309,60 @@ async function loadMetadata(fetchMeta) {
     const gz = zlib.gzipSync(Buffer.from(JSON.stringify(meta), 'utf8'), { level: 9 })
     fs.writeFileSync(vendorMetaPath, gz)
     console.log(`Updated ${path.relative(ROOT, vendorMetaPath)} (${(gz.length / 1024).toFixed(1)} KB)`)
+    try {
+      const guides = await fetchJson('guides')
+      const cids = new Set()
+      for (const fn of fs.readdirSync(STREAMS_DIR).filter(f => f.endsWith('.m3u'))) {
+        for (const line of fs.readFileSync(path.join(STREAMS_DIR, fn), 'utf8').split(/\r?\n/)) {
+          if (!line.startsWith('#EXTINF:')) continue
+          const m = line.match(/tvg-id="([^"]*)"/)
+          if (m && m[1]) cids.add(m[1].split('@')[0])
+        }
+      }
+      const sitesI = makeInterner([])
+      const pref = { 'i.mjh.nz': 0, 'pluto.tv': 1, 'freetv.tv': 2, 'mako.co.il': 2, '9tv.co.il': 2, 'tvpassport.com': 3, 'ontvtonight.com': 4, 'tvtv.us': 5, 'tvprofil.com': 6, 'sky.com': 7, 'canalplus.com': 8, 'mi.tv': 9, 'gatotv.com': 10, 'epgshare01.online': 11 }
+      const best = {}
+      const bestRank = {}
+      const mjh = {}
+      const mjhTot = new Map()
+      const mjhMat = new Map()
+      const esTags = new Set()
+      for (const x of guides) {
+        const site = x.site || ''
+        const sid = x.site_id || ''
+        const ch = x.channel || ''
+        if (site === 'epgshare01.online' && sid.includes('#')) esTags.add(sid.split('#')[0])
+        if (site === 'i.mjh.nz' && sid.includes('#')) {
+          const p = sid.split('#')[0]
+          mjhTot.set(p, (mjhTot.get(p) || 0) + 1)
+          if (cids.has(ch)) mjhMat.set(p, (mjhMat.get(p) || 0) + 1)
+        }
+        if (!cids.has(ch)) continue
+        const key = x.feed ? `${ch}@${x.feed}` : ch
+        if (site === 'i.mjh.nz' && sid) mjh[sid] = key
+        const r = pref[site] ?? 50
+        if (!(key in bestRank) || r < bestRank[key]) {
+          bestRank[key] = r
+          best[key] = [sitesI.id(site), x.lang || 'en', sid, x.site_name || '']
+        }
+      }
+      const epgMapPath = path.join(VENDOR_DIR, 'epg-map.json.gz')
+      const prevCommunity = fs.existsSync(epgMapPath) ? (JSON.parse(zlib.gunzipSync(fs.readFileSync(epgMapPath))).community || []) : []
+      const mapObj = {
+        v: 1,
+        sites: sitesI.list,
+        best,
+        mjh,
+        mjhPacks: [...mjhTot.keys()].sort().map(p => [p, mjhTot.get(p), mjhMat.get(p) || 0]),
+        community: prevCommunity,
+        esTags: [...esTags].sort()
+      }
+      const mgz = zlib.gzipSync(Buffer.from(JSON.stringify(mapObj), 'utf8'), { level: 9 })
+      fs.writeFileSync(epgMapPath, mgz)
+      console.log(`Updated ${path.relative(ROOT, epgMapPath)} (${(mgz.length / 1024).toFixed(1)} KB, ${Object.keys(best).length} stream mappings)`)
+    } catch (err) {
+      console.warn(`Warning: failed to refresh epg-map.json.gz (${err.message})`)
+    }
     return meta
   }
 
@@ -357,6 +413,12 @@ async function main() {
     ? path.resolve(process.cwd(), args[outIdx + 1])
     : path.join(__dirname, 'index.html')
 
+  const epgFiles = []
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--epg' && args[i + 1]) epgFiles.push(path.resolve(process.cwd(), args[++i]))
+    else if (args[i].startsWith('--epg=')) epgFiles.push(path.resolve(process.cwd(), args[i].slice(6)))
+  }
+
   const meta = await loadMetadata(fetchMeta)
   const numToCode = JSON.parse(fs.readFileSync(path.join(VENDOR_DIR, 'num-to-code.json'), 'utf8'))
 
@@ -386,6 +448,7 @@ async function main() {
   const streams = []
   const hostSet = new Set()
   const originSet = new Set()
+  const xTvgByUrl = new Map()
   let crossBorderCount = 0
   let totalParsed = 0
 
@@ -397,6 +460,14 @@ async function main() {
     const provIdx = provs.id(provider)
 
     const content = fs.readFileSync(path.join(STREAMS_DIR, filename), 'utf8')
+    const firstLine = content.slice(0, content.indexOf('\n') === -1 ? content.length : content.indexOf('\n'))
+    const xtm = firstLine.match(/x-tvg-url="([^"]+)"/i)
+    if (xtm) {
+      for (const u of xtm[1].split(',').map(s => s.trim()).filter(Boolean)) {
+        if (!xTvgByUrl.has(u)) xTvgByUrl.set(u, new Set())
+        xTvgByUrl.get(u).add(hostCode)
+      }
+    }
     const items = parseM3U(content)
 
     for (const item of items) {
@@ -516,6 +587,7 @@ async function main() {
     ctry[code] = entry
   }
 
+  const xTvg = [...xTvgByUrl.entries()].map(([u, set]) => [u, [...set].sort()])
   const payload = {
     v: 1,
     builtAt: new Date().toISOString(),
@@ -529,13 +601,49 @@ async function main() {
     regs: meta.regs,
     numToCode,
     ctry,
+    xTvg,
     s: streams
+  }
+
+  // Optional embedded EPG snapshot (--epg path)
+  let epgGzB64 = ''
+  let epgInfo = ''
+  if (epgFiles.length) {
+    const mergedP = {}
+    const mergedC = {}
+    const srcs = []
+    let progCount = 0
+    for (const fp of epgFiles) {
+      const buf = fs.readFileSync(fp)
+      const parsed = parseEpgBuffer(buf, fp)
+      let cN = 0
+      let pN = 0
+      for (const [id, names] of parsed.channels.entries()) {
+        if (!mergedC[id] && names?.length) mergedC[id] = names
+      }
+      for (const [id, rows] of parsed.programs.entries()) {
+        cN++
+        if (!mergedP[id]) mergedP[id] = []
+        const seen = new Set(mergedP[id].map(r => r[0]))
+        for (const r of rows) {
+          if (!seen.has(r[0])) { mergedP[id].push(r); seen.add(r[0]); pN++; progCount++ }
+        }
+        mergedP[id].sort((a, b) => a[0] - b[0])
+      }
+      srcs.push({ name: `Embedded: ${path.basename(fp)}`, channels: cN, programs: pN, at: new Date().toISOString() })
+    }
+    const epgObj = { v: 1, builtAt: new Date().toISOString(), sources: srcs, c: mergedC, p: mergedP }
+    const epgGz = zlib.gzipSync(Buffer.from(JSON.stringify(epgObj), 'utf8'), { level: 9 })
+    epgGzB64 = epgGz.toString('base64')
+    epgInfo = `${Object.keys(mergedP).length} channels, ${progCount} programmes (${formatBytes(epgGz.length)} gz)`
   }
 
   const payloadJson = Buffer.from(JSON.stringify(payload), 'utf8')
   const payloadGz = zlib.gzipSync(payloadJson, { level: 9 })
   const topoGz = fs.readFileSync(path.join(VENDOR_DIR, 'countries-50m.json.gz'))
   const topo110Gz = fs.readFileSync(path.join(VENDOR_DIR, 'countries-110m.json.gz'))
+  const epgMapPath = path.join(VENDOR_DIR, 'epg-map.json.gz')
+  const epgMapGz = fs.existsSync(epgMapPath) ? fs.readFileSync(epgMapPath) : zlib.gzipSync(Buffer.from('{"v":1,"sites":[],"best":{},"mjh":{},"mjhPacks":[],"community":[],"esTags":[]}'))
   const hlsGz = fs.readFileSync(path.join(VENDOR_DIR, 'hls.min.js.gz'))
 
   const safeInlineJs = file =>
@@ -550,6 +658,7 @@ async function main() {
   const template = fs.readFileSync(path.join(SRC_DIR, 'template.html'), 'utf8')
   const css = fs.readFileSync(path.join(SRC_DIR, 'styles.css'), 'utf8')
   const globeJs = safeInlineJs(path.join(SRC_DIR, 'globe.js'))
+  const epgJs = safeInlineJs(path.join(SRC_DIR, 'epg.js'))
   const appJs = safeInlineJs(path.join(SRC_DIR, 'app.js'))
 
   const replacements = {
@@ -558,8 +667,11 @@ async function main() {
     '__TOPO_GZ_B64__': topoGz.toString('base64'),
     '__TOPO110_GZ_B64__': topo110Gz.toString('base64'),
     '__DATA_GZ_B64__': payloadGz.toString('base64'),
+    '__EPGMAP_GZ_B64__': epgMapGz.toString('base64'),
+    '__EPG_GZ_B64__': epgGzB64,
     '__HLS_GZ_B64__': hlsGz.toString('base64'),
     '__GLOBE_JS__': globeJs,
+    '__EPG_JS__': epgJs,
     '__APP_JS__': appJs
   }
 
@@ -581,6 +693,8 @@ async function main() {
   console.log(`  Providers:    ${provs.list.length - 1}`)
   console.log(`  Languages:    ${usedLangs.length}`)
   console.log(`  Data payload: ${formatBytes(payloadJson.length)} raw -> ${formatBytes(payloadGz.length)} gz`)
+  console.log(`  EPG map:      ${formatBytes(epgMapGz.length)} gz`)
+  if (epgInfo) console.log(`  Embedded EPG: ${epgInfo}`)
 }
 
 main().catch(err => {
