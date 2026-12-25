@@ -3,6 +3,8 @@ window.createCastEngine = function createCastEngine(opts) {
   opts = opts || {}
 
   const CAST_SDK_URL = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1'
+  const DLNA_URL_KEY = 'meridian_dlna_bridge_url'
+  const DLNA_PROXY_KEY = 'meridian_dlna_proxy'
   const videoEl = opts.videoEl || null
   const onChange = opts.onChange || (() => {})
   const onSessionStart = opts.onSessionStart || (() => {})
@@ -13,10 +15,20 @@ window.createCastEngine = function createCastEngine(opts) {
   let remotePlayer = null
   let remoteController = null
   let loadToken = 0
+  let dlnaPollTimer = null
+
+  let savedDlnaUrl = ''
+  let savedDlnaProxy = true
+  try {
+    savedDlnaUrl = localStorage.getItem(DLNA_URL_KEY) || ''
+    const sp = localStorage.getItem(DLNA_PROXY_KEY)
+    if (sp === '0' || sp === 'false') savedDlnaProxy = false
+  } catch { /* ignore */ }
 
   const st = {
     sdkState: 'idle', // idle | loading | ready | unavailable | offline | unsupported_origin | unsupported_ios
     castState: 'NO_DEVICES_AVAILABLE', // NO_DEVICES_AVAILABLE | NOT_CONNECTED | CONNECTING | CONNECTED
+    activeBackend: 'none', // none | gcast | dlna
     connected: false,
     deviceName: '',
     playerState: 'IDLE', // IDLE | BUFFERING | PLAYING | PAUSED
@@ -32,7 +44,17 @@ window.createCastEngine = function createCastEngine(opts) {
     airPlayAvailable: false,
     airPlayActive: false,
     remotePlaybackSupported: Boolean(videoEl && videoEl.remote && typeof videoEl.remote.prompt === 'function'),
-    remotePlaybackState: 'disconnected'
+    remotePlaybackState: 'disconnected',
+    // Local DLNA / UPnP bridge (web/dlna.mjs)
+    dlnaState: 'idle', // idle | checking | connected | unavailable
+    dlnaBridgeUrl: savedDlnaUrl,
+    dlnaActiveBase: '',
+    dlnaLanUrl: '',
+    dlnaDevices: [],
+    dlnaDeviceId: '',
+    dlnaHasVolume: true,
+    dlnaProxy: savedDlnaProxy,
+    dlnaError: ''
   }
 
   function isIos() {
@@ -67,7 +89,7 @@ window.createCastEngine = function createCastEngine(opts) {
   }
 
   function syncRemoteState() {
-    if (!remotePlayer) return
+    if (!remotePlayer || st.activeBackend === 'dlna') return
     st.connected = Boolean(remotePlayer.isConnected)
     st.isPaused = Boolean(remotePlayer.isPaused)
     st.isMuted = Boolean(remotePlayer.isMuted)
@@ -84,8 +106,10 @@ window.createCastEngine = function createCastEngine(opts) {
       const dev = sess.getCastDevice && sess.getCastDevice()
       st.deviceName = dev?.friendlyName || st.deviceName || 'Cast TV'
       st.connected = true
-    } else if (!st.connected) {
+      st.activeBackend = 'gcast'
+    } else if (!st.connected && st.activeBackend === 'gcast') {
       st.deviceName = ''
+      st.activeBackend = 'none'
     }
   }
 
@@ -111,14 +135,18 @@ window.createCastEngine = function createCastEngine(opts) {
 
       ctx.addEventListener(Ev.CAST_STATE_CHANGED, e => {
         st.castState = e.castState || (ctx.getCastState ? ctx.getCastState() : 'NOT_CONNECTED')
-        st.connected = st.castState === 'CONNECTED'
-        if (!st.connected) {
-          st.deviceName = ''
-          st.isLoadingMedia = false
-          st.isMediaLoaded = false
-          st.playerState = 'IDLE'
-        } else {
-          syncRemoteState()
+        if (st.activeBackend !== 'dlna') {
+          st.connected = st.castState === 'CONNECTED'
+          if (!st.connected) {
+            if (st.activeBackend === 'gcast') st.activeBackend = 'none'
+            st.deviceName = ''
+            st.isLoadingMedia = false
+            st.isMediaLoaded = false
+            st.playerState = 'IDLE'
+          } else {
+            st.activeBackend = 'gcast'
+            syncRemoteState()
+          }
         }
         emit()
       })
@@ -126,6 +154,9 @@ window.createCastEngine = function createCastEngine(opts) {
       ctx.addEventListener(Ev.SESSION_STATE_CHANGED, e => {
         const s = e.sessionState
         if (s === SessState.SESSION_STARTED || s === SessState.SESSION_RESUMED) {
+          stopDlnaPolling()
+          st.dlnaDeviceId = ''
+          st.activeBackend = 'gcast'
           st.connected = true
           st.castState = 'CONNECTED'
           st.lastError = ''
@@ -133,17 +164,20 @@ window.createCastEngine = function createCastEngine(opts) {
           emit()
           onSessionStart(getState())
         } else if (s === SessState.SESSION_ENDED) {
-          st.connected = false
-          st.deviceName = ''
-          st.isLoadingMedia = false
-          st.isMediaLoaded = false
-          st.playerState = 'IDLE'
-          st.castedUrl = ''
-          st.castedTitle = ''
-          emit()
-          onSessionEnd(getState())
+          if (st.activeBackend === 'gcast') {
+            st.activeBackend = 'none'
+            st.connected = false
+            st.deviceName = ''
+            st.isLoadingMedia = false
+            st.isMediaLoaded = false
+            st.playerState = 'IDLE'
+            st.castedUrl = ''
+            st.castedTitle = ''
+            emit()
+            onSessionEnd(getState())
+          }
         } else if (s === SessState.SESSION_START_FAILED) {
-          st.connected = false
+          if (st.activeBackend !== 'dlna') st.connected = false
           st.lastError = e.errorCode ? `Could not connect to Cast device (${e.errorCode}).` : 'Could not connect to Cast device.'
           emit()
         }
@@ -271,16 +305,203 @@ window.createCastEngine = function createCastEngine(opts) {
     return info
   }
 
+  function stopDlnaPolling() {
+    clearInterval(dlnaPollTimer)
+    dlnaPollTimer = null
+  }
+
+  function normalizeBridgeUrl(raw) {
+    const s = String(raw || '').trim().replace(/\/+$/, '')
+    if (!s) return ''
+    if (/^https?:\/\//i.test(s)) return s
+    return `http://${s}`
+  }
+
+  async function dlnaFetch(base, path, options = {}) {
+    const url = `${base}${path}`
+    const res = await fetch(url, {
+      ...options,
+      signal: AbortSignal.timeout(options.timeout || 4500)
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok || data.ok === false) {
+      throw new Error(data.error || `Bridge HTTP ${res.status}`)
+    }
+    return data
+  }
+
+  async function pollDlnaStatus() {
+    if (st.activeBackend !== 'dlna' || !st.dlnaDeviceId || st.dlnaState !== 'connected') return
+    try {
+      const data = await dlnaFetch(st.dlnaActiveBase, `/api/dlna/status?deviceId=${encodeURIComponent(st.dlnaDeviceId)}`, { timeout: 3000 })
+      const ts = String(data.transportState || '').toUpperCase()
+      if (ts === 'PLAYING') { st.playerState = 'PLAYING'; st.isPaused = false; st.isMediaLoaded = true; st.isLoadingMedia = false }
+      else if (ts === 'PAUSED_PLAYBACK') { st.playerState = 'PAUSED'; st.isPaused = true; st.isMediaLoaded = true; st.isLoadingMedia = false }
+      else if (ts === 'TRANSITIONING') { st.playerState = 'BUFFERING' }
+      if (typeof data.volume === 'number' && Number.isFinite(data.volume)) {
+        st.volumeLevel = Math.max(0, Math.min(1, data.volume / 100))
+      }
+      if (typeof data.muted === 'boolean') st.isMuted = data.muted
+      emit()
+    } catch { /* ignore transient status poll error */ }
+  }
+
+  async function probeDlnaBridge({ rescan = false, customUrl = null, silent = false } = {}) {
+    const candidates = []
+    if (customUrl !== null) {
+      const norm = normalizeBridgeUrl(customUrl)
+      if (norm) candidates.push(norm)
+    } else {
+      if (window.location.protocol === 'http:') candidates.push('')
+      if (st.dlnaBridgeUrl) candidates.push(normalizeBridgeUrl(st.dlnaBridgeUrl))
+      if (window.location.protocol !== 'http:' || !candidates.includes('')) {
+        candidates.push('http://127.0.0.1:4174')
+      }
+    }
+    const uniq = [...new Set(candidates)]
+    if (!silent) {
+      st.dlnaState = 'checking'
+      st.dlnaError = ''
+      emit()
+    }
+
+    for (const base of uniq) {
+      try {
+        const h = await dlnaFetch(base, '/api/dlna/health', { timeout: silent ? 1400 : 2500 })
+        if (h.name !== 'meridian-dlna-bridge') continue
+        st.dlnaActiveBase = base
+        st.dlnaLanUrl = h.lanUrl || ''
+        if (customUrl !== null && base) {
+          st.dlnaBridgeUrl = base
+          try { localStorage.setItem(DLNA_URL_KEY, base) } catch { /* ignore */ }
+        }
+        const d = await dlnaFetch(base, `/api/dlna/devices${rescan ? '?rescan=1' : ''}`, { timeout: 6500 })
+        st.dlnaDevices = Array.isArray(d.devices) ? d.devices : []
+        st.dlnaState = 'connected'
+        st.dlnaError = ''
+        emit()
+        return { ok: true, devices: st.dlnaDevices }
+      } catch {
+        // try next candidate
+      }
+    }
+
+    st.dlnaState = 'unavailable'
+    if (customUrl !== null) {
+      st.dlnaError = `Could not reach DLNA bridge at ${normalizeBridgeUrl(customUrl) || 'that URL'}.`
+    }
+    emit()
+    return { ok: false, error: st.dlnaError }
+  }
+
+  async function addDlnaDevice(address) {
+    if (st.dlnaState !== 'connected') {
+      const p = await probeDlnaBridge({ silent: false })
+      if (!p.ok) return { ok: false, error: 'Start the local DLNA bridge first (npm run cast:dlna).' }
+    }
+    try {
+      st.dlnaError = ''
+      const data = await dlnaFetch(st.dlnaActiveBase, '/api/dlna/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ address }),
+        timeout: 6500
+      })
+      st.dlnaDevices = Array.isArray(data.devices) ? data.devices : st.dlnaDevices
+      emit()
+      return { ok: true, device: data.device }
+    } catch (err) {
+      st.dlnaError = String(err?.message || err)
+      emit()
+      return { ok: false, error: st.dlnaError }
+    }
+  }
+
+  function connectDlna(deviceId) {
+    const dev = st.dlnaDevices.find(d => d.id === deviceId)
+    if (!dev) return { ok: false, error: 'DLNA TV not found.' }
+    if (st.activeBackend === 'gcast') {
+      const sess = ctx && ctx.getCurrentSession ? ctx.getCurrentSession() : null
+      if (sess) {
+        try { sess.endSession(true) } catch { /* ignore */ }
+      }
+    }
+    stopDlnaPolling()
+    st.activeBackend = 'dlna'
+    st.dlnaDeviceId = dev.id
+    st.dlnaHasVolume = Boolean(dev.hasVolume)
+    st.connected = true
+    st.deviceName = dev.name
+    st.lastError = ''
+    st.isPaused = false
+    st.isMediaLoaded = false
+    st.playerState = 'IDLE'
+    dlnaPollTimer = setInterval(pollDlnaStatus, 5000)
+    emit()
+    onSessionStart(getState())
+    return { ok: true, deviceName: dev.name }
+  }
+
+  function setDlnaProxy(enabled) {
+    st.dlnaProxy = Boolean(enabled)
+    try { localStorage.setItem(DLNA_PROXY_KEY, st.dlnaProxy ? '1' : '0') } catch { /* ignore */ }
+    emit()
+  }
+
   async function loadStream(stream, meta, overrideHlsMode) {
     if (!stream) return { ok: false, error: 'No stream selected.' }
-    if (!ctx) return { ok: false, error: 'Google Cast is not initialized.' }
-    const session = ctx.getCurrentSession && ctx.getCurrentSession()
-    if (!session) return { ok: false, error: 'Not connected to a Cast TV.' }
     if (stream.proto === 'other') {
-      st.lastError = `Google Cast does not support ${stream.um?.scheme || 'non-HTTP'} streams directly.`
+      st.lastError = `Casting does not support ${stream.um?.scheme || 'non-HTTP'} streams directly.`
       emit()
       return { ok: false, error: st.lastError }
     }
+
+    if (st.activeBackend === 'dlna') {
+      if (!st.dlnaDeviceId || st.dlnaState !== 'connected') {
+        return { ok: false, error: 'Not connected to a DLNA TV.' }
+      }
+      const token = ++loadToken
+      st.isLoadingMedia = true
+      st.lastError = ''
+      st.castedUrl = stream.url
+      st.castedTitle = stream.title
+      st.playerState = 'BUFFERING'
+      emit()
+      try {
+        await dlnaFetch(st.dlnaActiveBase, '/api/dlna/load', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            deviceId: st.dlnaDeviceId,
+            url: stream.url,
+            title: stream.title || 'Live TV',
+            contentType: mediaContentType(stream),
+            proxy: st.dlnaProxy,
+            ua: stream.ua || '',
+            ref: stream.ref || ''
+          }),
+          timeout: 8000
+        })
+        if (token !== loadToken) return { ok: false, superseded: true }
+        st.isLoadingMedia = false
+        st.isMediaLoaded = true
+        st.isPaused = false
+        st.playerState = 'PLAYING'
+        st.lastError = ''
+        emit()
+        return { ok: true }
+      } catch (err) {
+        if (token !== loadToken) return { ok: false, superseded: true }
+        st.isLoadingMedia = false
+        st.lastError = String(err?.message || 'DLNA TV could not load this stream.')
+        emit()
+        return { ok: false, error: st.lastError }
+      }
+    }
+
+    if (!ctx) return { ok: false, error: 'Google Cast is not initialized.' }
+    const session = ctx.getCurrentSession && ctx.getCurrentSession()
+    if (!session) return { ok: false, error: 'Not connected to a Cast TV.' }
 
     const token = ++loadToken
     const mode = overrideHlsMode || st.hlsMode || 'auto'
@@ -357,10 +578,34 @@ window.createCastEngine = function createCastEngine(opts) {
 
   function endSession(stopCasting = true) {
     loadToken++
+    if (st.activeBackend === 'dlna') {
+      const devId = st.dlnaDeviceId
+      const base = st.dlnaActiveBase
+      stopDlnaPolling()
+      if (stopCasting && devId && st.dlnaState === 'connected') {
+        dlnaFetch(base, '/api/dlna/control', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ deviceId: devId, action: 'stop' })
+        }).catch(() => {})
+      }
+      st.activeBackend = 'none'
+      st.dlnaDeviceId = ''
+      st.connected = false
+      st.deviceName = ''
+      st.isLoadingMedia = false
+      st.isMediaLoaded = false
+      st.playerState = 'IDLE'
+      st.lastError = ''
+      emit()
+      onSessionEnd(getState())
+      return
+    }
     const sess = ctx && ctx.getCurrentSession ? ctx.getCurrentSession() : null
     if (sess) {
       try { sess.endSession(stopCasting) } catch { /* ignore */ }
     }
+    st.activeBackend = 'none'
     st.connected = false
     st.deviceName = ''
     st.isLoadingMedia = false
@@ -371,20 +616,53 @@ window.createCastEngine = function createCastEngine(opts) {
   }
 
   function togglePlayPause() {
+    if (st.activeBackend === 'dlna' && st.connected && st.dlnaDeviceId) {
+      const nextPaused = !st.isPaused
+      st.isPaused = nextPaused
+      st.playerState = nextPaused ? 'PAUSED' : 'PLAYING'
+      emit()
+      dlnaFetch(st.dlnaActiveBase, '/api/dlna/control', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ deviceId: st.dlnaDeviceId, action: nextPaused ? 'pause' : 'play' })
+      }).catch(() => {})
+      return
+    }
     if (remoteController && st.connected && st.isMediaLoaded) {
       try { remoteController.playOrPause() } catch { /* ignore */ }
     }
   }
 
   function toggleMute() {
+    if (st.activeBackend === 'dlna' && st.connected && st.dlnaDeviceId) {
+      const nextMuted = !st.isMuted
+      st.isMuted = nextMuted
+      emit()
+      dlnaFetch(st.dlnaActiveBase, '/api/dlna/control', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ deviceId: st.dlnaDeviceId, action: 'mute', value: nextMuted })
+      }).catch(() => {})
+      return
+    }
     if (remoteController && st.connected) {
       try { remoteController.muteOrUnmute() } catch { /* ignore */ }
     }
   }
 
   function setVolume(level) {
+    const v = Math.max(0, Math.min(1, Number(level)))
+    if (st.activeBackend === 'dlna' && st.connected && st.dlnaDeviceId) {
+      st.volumeLevel = v
+      emit()
+      dlnaFetch(st.dlnaActiveBase, '/api/dlna/control', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ deviceId: st.dlnaDeviceId, action: 'volume', value: Math.round(v * 100) })
+      }).catch(() => {})
+      return
+    }
     if (remotePlayer && remoteController && st.connected) {
-      const v = Math.max(0, Math.min(1, Number(level)))
       try {
         remotePlayer.volumeLevel = v
         remoteController.setVolumeLevel()
@@ -458,6 +736,18 @@ window.createCastEngine = function createCastEngine(opts) {
     return `intent://${rest}#Intent;scheme=${scheme};type=${mime};S.title=${title};end`
   }
 
+  function buildWvcUrl(stream) {
+    if (!stream || !stream.url) return ''
+    const params = [
+      `url=${encodeURIComponent(stream.url)}`,
+      `title=${encodeURIComponent(stream.title || 'Live TV')}`,
+      `mime_type=${encodeURIComponent(mediaContentType(stream))}`
+    ]
+    if (stream.ref) params.push(`header=${encodeURIComponent(`Referer: ${stream.ref}`)}`)
+    if (stream.ua) params.push(`header=${encodeURIComponent(`User-Agent: ${stream.ua}`)}`)
+    return `wvc-x-callback://open?${params.join('&')}`
+  }
+
   async function shareStream(stream) {
     if (!stream || typeof navigator.share !== 'function') return { ok: false }
     try {
@@ -478,6 +768,10 @@ window.createCastEngine = function createCastEngine(opts) {
         st.sdkState = !isSecureCastOrigin() ? 'unsupported_origin' : isIos() ? 'unsupported_ios' : 'offline'
         emit()
       }
+      // If opened directly from Meridian's local DLNA bridge (http://), auto-discover DLNA TVs silently
+      if (window.location.protocol === 'http:' && navigator.onLine) {
+        probeDlnaBridge({ silent: true })
+      }
     },
     ensureSdk,
     getState,
@@ -488,9 +782,14 @@ window.createCastEngine = function createCastEngine(opts) {
     toggleMute,
     setVolume,
     setHlsMode,
+    probeDlnaBridge,
+    addDlnaDevice,
+    connectDlna,
+    setDlnaProxy,
     showAirPlayPicker,
     promptRemotePlayback,
     buildAndroidIntentUrl,
+    buildWvcUrl,
     shareStream
   }
 }

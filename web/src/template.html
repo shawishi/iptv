@@ -947,16 +947,52 @@
 
         <section class="cast-sec">
           <div class="cast-sec-head">
-            <h3 class="cast-sec-title">Other TV &amp; Mobile Options</h3>
+            <h3 class="cast-sec-title">Older Smart TV / DLNA</h3>
+            <span id="cast-dlna-status" class="status-tag">DLNA</span>
           </div>
+          <p class="cast-desc">Older TVs where YouTube casts via its built-in TV app usually lack Google Cast. Cast over <strong>DLNA</strong> using a phone cast app or the local DLNA bridge:</p>
+
+          <div id="cast-dlna-panel" class="cast-dlna-panel" hidden>
+            <div id="cast-dlna-list" class="cast-dlna-list"></div>
+            <div class="cast-dlna-bar">
+              <label class="cast-check">
+                <input id="cast-dlna-proxy" type="checkbox" checked />
+                <span>Relay stream (fixes old TV TLS / headers)</span>
+              </label>
+              <button id="cast-dlna-rescan" class="chip-btn" type="button">Rescan TVs</button>
+            </div>
+            <form id="cast-dlna-add-form" class="cast-inline-form">
+              <input id="cast-dlna-ip" class="cast-input" type="text" autocomplete="off" spellcheck="false" placeholder="Add TV by IP (e.g. 192.168.1.50)" aria-label="TV IP address or UPnP URL" />
+              <button id="cast-dlna-add-btn" class="btn btn-xs" type="submit">Add TV</button>
+            </form>
+            <div id="cast-dlna-lan" class="cast-dlna-lan mono-xs muted" hidden></div>
+          </div>
+
           <div class="cast-acts">
-            <button id="cast-remote-btn" class="btn btn-sm" type="button" hidden>Browser Remote Cast</button>
+            <a id="cast-wvc-btn" class="btn btn-sm btn-primary" href="#" hidden>Web Video Caster</a>
             <a id="cast-android-intent" class="btn btn-sm" href="#" hidden>Open in TV Cast app</a>
             <button id="cast-share-btn" class="btn btn-sm" type="button" hidden>Share stream</button>
+            <button id="cast-remote-btn" class="btn btn-sm" type="button" hidden>Browser Remote Cast</button>
             <button id="cast-copy-url" class="btn btn-sm" type="button">Copy URL</button>
             <button id="cast-dl-m3u" class="btn btn-sm" type="button">Download .m3u</button>
           </div>
-          <p class="cast-note"><strong>Samsung Tizen TV tip:</strong> Enable Google Cast under <em>TV Settings → Connection → Google Cast</em> (2024–2026 &amp; select 2023 One UI Tizen models). 2018+ Tizen TVs also work with AirPlay 2 on Safari, and older Tizen models work with DLNA apps like Web Video Caster.</p>
+
+          <details id="cast-dlna-setup" class="cast-details">
+            <summary>Direct DLNA Bridge (from laptop / PC / Raspberry Pi)</summary>
+            <div class="cast-details-body">
+              <p class="cast-note">Run this on any computer on your TV's Wi-Fi to discover old Samsung, LG, or Sony DLNA TVs directly inside Meridian (also serves a phone Wi-Fi URL):</p>
+              <div class="cast-hint-row">
+                <code>npm run cast:dlna</code>
+                <button id="cast-copy-dlna" class="chip-btn" type="button">Copy command</button>
+              </div>
+              <form id="cast-dlna-url-form" class="cast-inline-form">
+                <input id="cast-dlna-url" class="cast-input" type="url" autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1:4174" aria-label="DLNA bridge URL" />
+                <button id="cast-dlna-probe" class="btn btn-xs" type="submit">Connect bridge</button>
+              </form>
+            </div>
+          </details>
+
+          <p id="cast-dlna-msg" class="cast-dlna-msg" hidden></p>
         </section>
       </div>
     </div>

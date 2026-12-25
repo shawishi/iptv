@@ -26,6 +26,7 @@
     "web:build:fetch": "node web/build.mjs --fetch-meta",
     "epg:fetch": "node web/epg.mjs",
     "epg:channels": "node web/epg.mjs channels",
+    "cast:dlna": "node web/dlna.mjs",
     "postinstall": "npm run api:load"
   },
   "author": "Arhey",

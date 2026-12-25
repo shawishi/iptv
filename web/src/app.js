@@ -324,11 +324,27 @@
     castAirplaySec: $('cast-airplay-sec'),
     castAirplayStatus: $('cast-airplay-status'),
     castAirplayBtn: $('cast-airplay-btn'),
+    castDlnaStatus: $('cast-dlna-status'),
+    castDlnaPanel: $('cast-dlna-panel'),
+    castDlnaList: $('cast-dlna-list'),
+    castDlnaProxy: $('cast-dlna-proxy'),
+    castDlnaRescan: $('cast-dlna-rescan'),
+    castDlnaAddForm: $('cast-dlna-add-form'),
+    castDlnaIp: $('cast-dlna-ip'),
+    castDlnaAddBtn: $('cast-dlna-add-btn'),
+    castDlnaLan: $('cast-dlna-lan'),
+    castWvcBtn: $('cast-wvc-btn'),
     castRemoteBtn: $('cast-remote-btn'),
     castAndroidIntent: $('cast-android-intent'),
     castShareBtn: $('cast-share-btn'),
     castCopyUrl: $('cast-copy-url'),
     castDlM3u: $('cast-dl-m3u'),
+    castDlnaSetup: $('cast-dlna-setup'),
+    castCopyDlna: $('cast-copy-dlna'),
+    castDlnaUrlForm: $('cast-dlna-url-form'),
+    castDlnaUrl: $('cast-dlna-url'),
+    castDlnaProbe: $('cast-dlna-probe'),
+    castDlnaMsg: $('cast-dlna-msg'),
     remToast: $('rem-toast'),
     remTitle: $('rem-title'),
     remSub: $('rem-sub'),
@@ -2258,16 +2274,19 @@
     cs = cs || (cast ? cast.getState() : null)
     if (!cs) return
     const active = Boolean(cs.connected || cs.airPlayActive)
+    const isDlna = cs.activeBackend === 'dlna'
     dom.pCast.setAttribute('aria-pressed', String(active))
     dom.pCast.classList.toggle('is-casting', active)
     dom.pCast.title = cs.connected
-      ? `Casting to ${cs.deviceName || 'TV'} (C)`
+      ? `Casting to ${cs.deviceName || 'TV'}${isDlna ? ' (DLNA)' : ''} (C)`
       : cs.airPlayActive ? 'AirPlay active (C)' : 'Cast to TV (C)'
 
     if (cs.connected && state.playing) {
       dom.playerState.hidden = true
       dom.castStage.hidden = false
-      dom.castStageDev.textContent = cs.deviceName ? `Casting to ${cs.deviceName}` : 'Casting to TV'
+      dom.castStageDev.textContent = cs.deviceName
+        ? `Casting to ${cs.deviceName}${isDlna ? ' · DLNA' : ''}`
+        : isDlna ? 'Casting via DLNA' : 'Casting to TV'
       if (cs.lastError) {
         dom.castStageSub.textContent = cs.lastError
         dom.castStageSub.classList.add('is-err')
@@ -2280,21 +2299,25 @@
         } else if (cs.isPaused || cs.playerState === 'PAUSED') {
           dom.castStageSub.textContent = castSubtitleFor(state.playing) || 'Paused on TV'
           setPlayerStatus('TV PAUSED', '')
-        } else if (state.playing.hasHeaders) {
+        } else if (state.playing.hasHeaders && !(isDlna && cs.dlnaProxy)) {
           dom.castStageSub.textContent = 'Sent to TV · Note: custom HTTP headers cannot be forwarded by Cast receivers.'
           setPlayerStatus('CASTING', 'is-live')
         } else {
           dom.castStageSub.textContent = castSubtitleFor(state.playing) || 'Live on TV — pick any channel to switch immediately.'
-          setPlayerStatus('CASTING', 'is-live')
+          setPlayerStatus(isDlna ? 'DLNA TV' : 'CASTING', 'is-live')
         }
       }
       dom.castStageCtrls.hidden = !cs.isMediaLoaded
       dom.csPlay.textContent = cs.isPaused ? 'Resume' : 'Pause'
+      const showVol = !isDlna || cs.dlnaHasVolume
+      dom.csMute.hidden = !showVol
+      const volWrap = dom.csVol.closest('.cast-vol-wrap')
+      if (volWrap) volWrap.hidden = !showVol
       dom.csMute.textContent = cs.isMuted ? 'Unmute' : 'Mute'
       if (document.activeElement !== dom.csVol) {
         dom.csVol.value = String(Math.round((cs.volumeLevel ?? 1) * 100))
       }
-      dom.csRetryTs.hidden = !(cs.lastError && !state.playing.isMpd && !state.playing.isMp4 && cs.hlsMode !== 'ts')
+      dom.csRetryTs.hidden = !(cs.lastError && !isDlna && !state.playing.isMpd && !state.playing.isMp4 && cs.hlsMode !== 'ts')
       dom.csNextFeed.hidden = !(cs.lastError && state.activeMirrors.length > 1)
     } else {
       dom.castStage.hidden = true
@@ -2305,7 +2328,7 @@
   }
 
   function onCastSessionStart(cs) {
-    showToast(`Connected to ${cs.deviceName || 'Cast TV'}`)
+    showToast(`Connected to ${cs.deviceName || 'TV'}${cs.activeBackend === 'dlna' ? ' (DLNA)' : ''}`)
     closeCastModal()
     if (state.playing) sendStreamToCast(state.playing)
   }
@@ -2329,6 +2352,9 @@
       const cs = cast.getState()
       if ((cs.sdkState === 'idle' || cs.sdkState === 'unavailable') && cs.isSecureOrigin && !cs.isIos && navigator.onLine) {
         cast.ensureSdk(false)
+      }
+      if (cs.dlnaState === 'idle' && navigator.onLine) {
+        cast.probeDlnaBridge({ silent: true })
       }
     }
     renderCastModal()
@@ -2354,22 +2380,25 @@
         `<span class="cast-stream-pill-name">${esc(s.title)}</span>` +
         `<span class="tag">${esc(fmt)}</span>` +
         (res ? `<span class="tag${s.res >= 1080 ? ' tag-hd' : ''}">${res}</span>` : '') +
-        (s.hasHeaders ? '<span class="tag tag-warn" title="Cast receivers cannot attach custom HTTP headers">Headers</span>' : '')
+        (s.hasHeaders ? '<span class="tag tag-warn" title="Supported via Web Video Caster or DLNA bridge relay">Headers</span>' : '')
     } else {
       dom.castStreamPill.hidden = true
     }
 
+    const gcastConn = cs.connected && cs.activeBackend === 'gcast'
+    const dlnaConn = cs.connected && cs.activeBackend === 'dlna'
+
     dom.castHlsMode.value = cs.hlsMode
     dom.castOriginHint.hidden = cs.isSecureOrigin
-    dom.castGcastResend.hidden = !(cs.connected && s)
-    dom.castGcastStop.hidden = !cs.connected
+    dom.castGcastResend.hidden = !(gcastConn && s)
+    dom.castGcastStop.hidden = !gcastConn
 
     const setBadge = (el, text, cls) => {
       el.textContent = text
       el.className = 'status-tag' + (cls ? ' ' + cls : '')
     }
 
-    if (cs.connected) {
+    if (gcastConn) {
       setBadge(dom.castGcastStatus, 'CONNECTED', 'is-live')
       dom.castGcastDesc.textContent = `Connected to ${cs.deviceName || 'Cast TV'}. Clicking any channel in Meridian will switch directly on your TV.`
       dom.castGcastBtn.textContent = 'Switch TV'
@@ -2381,7 +2410,7 @@
       dom.castGcastBtn.disabled = true
     } else if (cs.sdkState === 'unsupported_ios') {
       setBadge(dom.castGcastStatus, 'IOS BROWSER', '')
-      dom.castGcastDesc.textContent = 'Google Cast Web Sender is not supported on iOS browsers. Use Apple AirPlay 2 in Safari below (works on 2018–2026 Samsung Tizen TVs).'
+      dom.castGcastDesc.textContent = 'Google Cast Web Sender is not supported on iOS browsers. Use Apple AirPlay 2 or Web Video Caster below.'
       dom.castGcastBtn.textContent = 'Connect & cast'
       dom.castGcastBtn.disabled = true
     } else if (cs.sdkState === 'offline') {
@@ -2397,7 +2426,7 @@
     } else if (cs.sdkState === 'ready') {
       if (cs.castState === 'NO_DEVICES_AVAILABLE') {
         setBadge(dom.castGcastStatus, 'NO TV FOUND', '')
-        dom.castGcastDesc.textContent = 'Google Cast is ready, but no Cast TVs were discovered yet. Ensure your TV and browser are on the same Wi-Fi and Chrome has local network access.'
+        dom.castGcastDesc.textContent = 'No Google Cast receivers found on this Wi-Fi. Older TVs (where YouTube casts to its own TV app) lack Google Cast — use Older Smart TV / DLNA below.'
         dom.castGcastBtn.textContent = 'Search for TV…'
         dom.castGcastBtn.disabled = false
       } else {
@@ -2408,7 +2437,7 @@
       }
     } else {
       setBadge(dom.castGcastStatus, 'CHROME ONLY', '')
-      dom.castGcastDesc.textContent = 'Google Cast Web Sender requires Google Chrome or Chromium on desktop or Android (or the Cast SDK was blocked). Use AirPlay 2, an Android cast app, or .m3u below.'
+      dom.castGcastDesc.textContent = 'Google Cast Web Sender requires Google Chrome or Chromium on desktop or Android (or the Cast SDK was blocked). Use AirPlay 2 or DLNA below.'
       dom.castGcastBtn.textContent = 'Retry Cast SDK'
       dom.castGcastBtn.disabled = false
     }
@@ -2423,8 +2452,53 @@
       dom.castAirplayBtn.textContent = !s ? 'Play a channel first' : cs.airPlayActive ? 'Change AirPlay TV' : 'Open AirPlay picker'
     }
 
+    // Older Smart TV / DLNA section
+    const dlnaReady = cs.dlnaState === 'connected'
+    if (dlnaConn) setBadge(dom.castDlnaStatus, 'CONNECTED', 'is-live')
+    else if (cs.dlnaState === 'checking') setBadge(dom.castDlnaStatus, 'SCANNING', 'is-loading')
+    else if (dlnaReady) setBadge(dom.castDlnaStatus, `${cs.dlnaDevices.length} ${cs.dlnaDevices.length === 1 ? 'TV' : 'TVS'}`, cs.dlnaDevices.length ? 'is-live' : '')
+    else setBadge(dom.castDlnaStatus, 'DLNA', '')
+
+    dom.castDlnaPanel.hidden = !dlnaReady
+    dom.castDlnaSetup.hidden = dlnaReady
+    if (dlnaReady) {
+      dom.castDlnaProxy.checked = cs.dlnaProxy
+      if (cs.dlnaDevices.length) {
+        dom.castDlnaList.innerHTML = cs.dlnaDevices.map(d => {
+          const isAct = dlnaConn && cs.dlnaDeviceId === d.id
+          const meta = [d.manufacturer, d.model, d.ip].filter(Boolean).join(' · ')
+          return (
+            `<div class="cast-dlna-dev${isAct ? ' is-active' : ''}">` +
+            `<div class="cast-dlna-info"><span class="cast-dlna-name">${esc(d.name)}</span>${meta ? `<span class="cast-dlna-meta">${esc(meta)}</span>` : ''}</div>` +
+            `<button class="btn btn-xs${isAct ? '' : ' btn-primary'}" type="button" data-dlna-act="${isAct ? 'stop' : 'connect'}" data-dlna-id="${esc(d.id)}">${isAct ? 'Stop' : (s ? 'Cast here' : 'Connect')}</button>` +
+            `</div>`
+          )
+        }).join('')
+      } else {
+        dom.castDlnaList.innerHTML = '<p class="cast-note">Bridge is running, but no DLNA TVs answered the scan yet. Make sure the TV is turned on, tap Rescan TVs, or add its IP below.</p>'
+      }
+      if (cs.dlnaLanUrl) {
+        dom.castDlnaLan.hidden = false
+        dom.castDlnaLan.innerHTML = `<span>Phone Wi-Fi URL: <code>${esc(cs.dlnaLanUrl)}</code></span><button class="chip-btn" type="button" data-copy-lan="1">Copy URL</button>`
+      } else {
+        dom.castDlnaLan.hidden = true
+      }
+    } else if (document.activeElement !== dom.castDlnaUrl) {
+      dom.castDlnaUrl.value = cs.dlnaBridgeUrl || 'http://127.0.0.1:4174'
+    }
+
+    if (cs.dlnaError) {
+      dom.castDlnaMsg.textContent = cs.dlnaError
+      dom.castDlnaMsg.hidden = false
+    } else {
+      dom.castDlnaMsg.hidden = true
+    }
+
+    const canHttpCast = Boolean(s && s.proto !== 'other')
+    dom.castWvcBtn.hidden = !(canHttpCast && (cs.isAndroid || cs.isIos || state.isMobile))
+    if (!dom.castWvcBtn.hidden) dom.castWvcBtn.href = cast.buildWvcUrl(s)
     dom.castRemoteBtn.hidden = !(cs.remotePlaybackSupported && s)
-    dom.castAndroidIntent.hidden = !(cs.isAndroid && s && s.proto !== 'other')
+    dom.castAndroidIntent.hidden = !(cs.isAndroid && canHttpCast)
     if (!dom.castAndroidIntent.hidden) dom.castAndroidIntent.href = cast.buildAndroidIntentUrl(s)
     dom.castShareBtn.hidden = !(cs.canShare && s)
     dom.castCopyUrl.disabled = !s
@@ -5053,6 +5127,69 @@
     })
     dom.castCopyUrl.addEventListener('click', () => state.playing && copyText(state.playing.url, 'Copied stream URL'))
     dom.castDlM3u.addEventListener('click', () => state.playing && exportM3u([state.playing], `${safeSlug(state.playing.title)}.m3u`))
+    dom.castDlnaList.addEventListener('click', e => {
+      if (!cast) return
+      const btn = e.target.closest('[data-dlna-act]')
+      if (!btn) return
+      if (btn.dataset.dlnaAct === 'connect') {
+        const r = cast.connectDlna(btn.dataset.dlnaId)
+        if (!r.ok && r.error) showToast(r.error)
+      } else if (btn.dataset.dlnaAct === 'stop') {
+        cast.endSession(true)
+      }
+      renderCastModal()
+    })
+    dom.castDlnaProxy.addEventListener('change', () => {
+      if (!cast) return
+      cast.setDlnaProxy(dom.castDlnaProxy.checked)
+      const cs = cast.getState()
+      if (cs.connected && cs.activeBackend === 'dlna' && state.playing) {
+        sendStreamToCast(state.playing)
+        showToast(cs.dlnaProxy ? 'DLNA stream relay enabled' : 'DLNA direct stream enabled')
+      }
+    })
+    dom.castDlnaRescan.addEventListener('click', async () => {
+      if (!cast) return
+      dom.castDlnaRescan.disabled = true
+      dom.castDlnaRescan.textContent = 'Scanning…'
+      const r = await cast.probeDlnaBridge({ rescan: true })
+      dom.castDlnaRescan.disabled = false
+      dom.castDlnaRescan.textContent = 'Rescan TVs'
+      if (r.ok) showToast(`Found ${r.devices.length} DLNA ${r.devices.length === 1 ? 'TV' : 'TVs'}`)
+    })
+    dom.castDlnaAddForm.addEventListener('submit', async e => {
+      e.preventDefault()
+      if (!cast) return
+      const addr = dom.castDlnaIp.value.trim()
+      if (!addr) return
+      dom.castDlnaAddBtn.disabled = true
+      dom.castDlnaAddBtn.textContent = 'Checking…'
+      const r = await cast.addDlnaDevice(addr)
+      dom.castDlnaAddBtn.disabled = false
+      dom.castDlnaAddBtn.textContent = 'Add TV'
+      if (r.ok) {
+        dom.castDlnaIp.value = ''
+        showToast(`Added ${r.device?.name || 'DLNA TV'}`)
+      }
+      renderCastModal()
+    })
+    dom.castDlnaLan.addEventListener('click', e => {
+      if (!e.target.closest('[data-copy-lan]') || !cast) return
+      const u = cast.getState().dlnaLanUrl
+      if (u) copyText(u, 'Copied phone Wi-Fi URL')
+    })
+    dom.castCopyDlna.addEventListener('click', () => copyText('npm run cast:dlna', 'Copied "npm run cast:dlna"'))
+    dom.castDlnaUrlForm.addEventListener('submit', async e => {
+      e.preventDefault()
+      if (!cast) return
+      dom.castDlnaProbe.disabled = true
+      dom.castDlnaProbe.textContent = 'Connecting…'
+      const r = await cast.probeDlnaBridge({ rescan: true, customUrl: dom.castDlnaUrl.value })
+      dom.castDlnaProbe.disabled = false
+      dom.castDlnaProbe.textContent = 'Connect bridge'
+      if (r.ok) showToast(`Connected to DLNA bridge (${r.devices.length} TV${r.devices.length === 1 ? '' : 's'})`)
+      renderCastModal()
+    })
 
     // Reminder toast banner
     dom.remTune.addEventListener('click', () => {
